@@ -20,11 +20,18 @@ select{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;
 #chart{height:430px;width:100%;margin-top:8px}.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .table-wrap{overflow-x:auto;margin-top:12px;border:1px solid #2b3b53;border-radius:12px}
 table{width:100%;min-width:920px;border-collapse:separate;border-spacing:0;text-align:center;font-size:13px}
-thead th{background:#1d2b42;color:#cbd5e1;padding:14px 10px;white-space:nowrap;position:sticky;top:0}
-tbody td{padding:13px 10px;border-top:1px solid #263449;white-space:nowrap;font-variant-numeric:tabular-nums}
-tbody tr{background:#121c2d;cursor:pointer;transition:background .15s}
-tbody tr:nth-child(even){background:#172337}tbody tr:hover{background:#263a55}
-tbody tr.active{background:#243d59;box-shadow:inset -3px 0 #38bdf8}
+thead th{background:linear-gradient(180deg,#263b59 0%,#19283e 100%);color:#e2e8f0;padding:15px 11px;white-space:nowrap;position:sticky;top:0;border-bottom:2px solid #38bdf8}
+thead th+th{border-right:1px solid rgba(148,163,184,.16)}
+tbody td{padding:14px 11px;border-top:1px solid rgba(100,130,165,.22);border-bottom:1px solid rgba(100,130,165,.08);border-right:1px solid rgba(100,130,165,.13);white-space:nowrap;font-variant-numeric:tabular-nums;transition:background .2s,border-color .2s}
+tbody td:last-child{border-left:1px solid rgba(100,130,165,.13)}
+tbody tr{background:linear-gradient(90deg,rgba(18,28,45,.96),rgba(22,37,58,.96));cursor:pointer;transition:background .22s,transform .22s,box-shadow .22s}
+tbody tr:nth-child(even){background:linear-gradient(90deg,#172337,#1a2b43)}
+tbody tr:hover{background:linear-gradient(90deg,#263a55,#304b6b);box-shadow:inset 0 1px rgba(125,211,252,.35),inset 0 -1px rgba(125,211,252,.25)}
+tbody tr:hover td{border-color:rgba(56,189,248,.32)}
+tbody tr.active{background:linear-gradient(90deg,#1d3853,#294968);box-shadow:inset -4px 0 #38bdf8,inset 0 1px rgba(56,189,248,.35),inset 0 -1px rgba(56,189,248,.25)}
+tbody tr.active td{border-top-color:rgba(56,189,248,.42);border-bottom-color:rgba(56,189,248,.28)}
+tbody tr td:first-child{border-right:3px solid rgba(251,191,36,.55)}
+tbody tr:hover td:first-child,tbody tr.active td:first-child{border-right-color:#38bdf8}
 .coin{font-weight:bold;color:#f8fafc;direction:ltr;display:inline-block}
 .pill{display:inline-block;padding:5px 10px;border-radius:20px;font-weight:bold;font-size:11px}
 .buy{color:#34d399;background:#064e3b}.sell{color:#fb7185;background:#4c1727}
