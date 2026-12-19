@@ -72,10 +72,11 @@ ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.wa
 <div class="grid" id="metrics"></div></div>
 <div class="panel"><div class="top"><b>جدول فرصت‌های شناسایی‌شده</b><span class="muted" id="count"></span></div>
 <div class="table-wrap"><table><thead><tr><th>رتبه</th><th>نماد</th><th>جهت</th><th>کیفیت</th><th>امتیاز</th><th>ورود مرجع</th><th>حد ضرر</th><th>هدف اول</th><th>هدف دوم</th></tr></thead><tbody id="signal-rows"></tbody></table><div id="empty" class="empty" hidden>در این اسکن سیگنالی پیدا نشد.</div></div>
-<div class="table-note muted"><span>برای دیدن نمودار و جزئیات، روی ردیف هر نماد بزن.</span><span>مرتب‌شده بر اساس امتیاز کیفیت</span></div></div>
+<div class="table-note muted"><span>برای دیدن نمودار و تحلیل، روی نام جفت‌ارز یا ردیف آن بزن.</span><span>مرتب‌شده بر اساس امتیاز کیفیت</span></div></div>
 <div class="panel"><b>نمودار کندلی و میانگین‌های متحرک</b><div id="chart"></div><div class="muted">خطوط افقی: ورود، حد ضرر، هدف اول و هدف دوم</div></div>
 <div class="panel"><b>سطوح محاسباتی</b><div class="levels" id="levels"></div></div>
 <div class="panel"><b>دلایل فیلتر تکنیکال</b><ul id="checks"></ul></div>
+<div class="panel"><b>تحلیل تکنیکال نماد انتخابی</b><ul id="analysis"></ul></div>
 <div class="panel warning">هشدار: سطوح ورود/حدضرر/اهداف صرفاً محاسبات آزمایشی بر پایه ATR هستند و سفارش واقعی یا توصیه قطعی نیستند. قیمت ممکن است قبل از ورود به سطح، تغییر کند. فیوچرز و اهرم می‌توانند باعث از دست رفتن سریع کل وجه تضمین شوند. XT حساب آزمایشی/تست‌نت در CCXT ارائه نمی‌کند؛ ابتدا فقط روی کاغذ (Paper Trading) بررسی کن.</div>
 </main>
 <script>
@@ -108,6 +109,9 @@ const s=data[i];$('metrics').innerHTML=[
 ].map(([a,b])=>'<div class="metric"><small>'+a+'</small><b class="'+(a==='رتبه کیفیت'?'quality':(s.bias==='LONG'?'long':'short'))+'">'+b+'</b></div>').join('');
 $('levels').innerHTML=[['ورود مرجع',s.entry],['حد ضرر',s.stop_loss],['هدف اول',s.take_profit_1],['هدف دوم',s.take_profit_2],['ریسک تا هدف اول','1:1'],['ریسک تا هدف دوم','1:2']].map(([a,b])=>'<div class="level"><small>'+a+'</small><b>'+((typeof b==='number')?fmt(b):b)+'</b></div>').join('');
 $('checks').innerHTML=s.checks.map(x=>'<li>'+x+'</li>').join('')||'<li>موردی ثبت نشده است</li>';
+$('analysis').innerHTML=(s.analysis||[]).map(x=>'<li>'+x+'</li>').join('')+
+'<li>خط روند حمایت: '+(s.support_trendline&&s.support_trendline.length?'بر اساس دو کف نوسانی اخیر رسم شده':'داده کافی برای رسم خط معتبر وجود ندارد')+'</li>'+
+'<li>خط روند مقاومت: '+(s.resistance_trendline&&s.resistance_trendline.length?'بر اساس دو سقف نوسانی اخیر رسم شده':'داده کافی برای رسم خط معتبر وجود ندارد')+'</li>';
 if(chart){chart.remove();chart=null;}
 const el=$('chart');el.innerHTML='';
 chart=LightweightCharts.createChart(el,{width:el.clientWidth,height:el.clientHeight,layout:{background:{color:'#121c2d'},textColor:'#cbd5e1'},grid:{vertLines:{color:'#263449'},horzLines:{color:'#263449'}},rightPriceScale:{borderColor:'#475569'},timeScale:{borderColor:'#475569',timeVisible:true,secondsVisible:false}});
@@ -115,6 +119,9 @@ const candles=chart.addCandlestickSeries();
 candles.setData(s.chart.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
 for(const [key,color,title] of [['ema9','#fbbf24','EMA 9'],['ema21','#38bdf8','EMA 21'],['ema50','#c084fc','EMA 50']]){
 const line=chart.addLineSeries({color,lineWidth:1,title});line.setData(s.chart.map(c=>({time:c.time,value:c[key]})));
+}
+for(const [points,color,title] of [[s.support_trendline,'#2dd4bf','Support trend'],[s.resistance_trendline,'#f97316','Resistance trend']]){
+if(points&&points.length){const trend=chart.addLineSeries({color,lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,title});trend.setData(points);}
 }
 for(const [price,title,color] of [[s.entry,'ENTRY','#e5e7eb'],[s.stop_loss,'STOP','#fb7185'],[s.take_profit_1,'TP1','#34d399'],[s.take_profit_2,'TP2','#22c55e']]){
 candles.createPriceLine({price,color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title});
