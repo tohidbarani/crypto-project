@@ -18,6 +18,19 @@ select{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
 .metric{background:#1a2639;border-radius:9px;padding:12px}.metric small{display:block;color:#9ca3af;margin-bottom:8px}.metric b{font-size:16px;word-break:break-all}
 #chart{height:430px;width:100%;margin-top:8px}.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.table-wrap{overflow-x:auto;margin-top:12px;border:1px solid #2b3b53;border-radius:12px}
+table{width:100%;min-width:920px;border-collapse:separate;border-spacing:0;text-align:center;font-size:13px}
+thead th{background:#1d2b42;color:#cbd5e1;padding:14px 10px;white-space:nowrap;position:sticky;top:0}
+tbody td{padding:13px 10px;border-top:1px solid #263449;white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr{background:#121c2d;cursor:pointer;transition:background .15s}
+tbody tr:nth-child(even){background:#172337}tbody tr:hover{background:#263a55}
+tbody tr.active{background:#243d59;box-shadow:inset -3px 0 #38bdf8}
+.coin{font-weight:bold;color:#f8fafc;direction:ltr;display:inline-block}
+.pill{display:inline-block;padding:5px 10px;border-radius:20px;font-weight:bold;font-size:11px}
+.buy{color:#34d399;background:#064e3b}.sell{color:#fb7185;background:#4c1727}
+.strong{color:#34d399;background:#064e3b}.medium{color:#fbbf24;background:#49380b}.watch{color:#cbd5e1;background:#334155}
+.rank{font-weight:bold;color:#fbbf24}.table-note{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
+.empty{padding:20px;text-align:center;color:#94a3b8}
 .level{padding:10px;background:#1a2639;border-radius:8px}.level small{display:block;color:#9ca3af;margin-bottom:6px}
 ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.warning{color:#fbbf24;line-height:1.9}.quality{font-size:20px;color:#fbbf24}
 @media(max-width:600px){main{padding:10px}#chart{height:340px}}
@@ -25,6 +38,9 @@ ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.wa
 <div class="top"><div><h1>داشبورد تحلیل فیوچرز XT</h1><div class="muted" id="stamp"></div></div><select id="pick" aria-label="انتخاب نماد"></select></div>
 <div class="panel"><div class="muted">بازار: قرارداد دائمی خطی USDT-M | تایم‌فریم: ۵ دقیقه | فقط کندل‌های بسته‌شده</div>
 <div class="grid" id="metrics"></div></div>
+<div class="panel"><div class="top"><b>جدول فرصت‌های شناسایی‌شده</b><span class="muted" id="count"></span></div>
+<div class="table-wrap"><table><thead><tr><th>رتبه</th><th>نماد</th><th>جهت</th><th>کیفیت</th><th>امتیاز</th><th>ورود مرجع</th><th>حد ضرر</th><th>هدف اول</th><th>هدف دوم</th></tr></thead><tbody id="signal-rows"></tbody></table><div id="empty" class="empty" hidden>در این اسکن سیگنالی پیدا نشد.</div></div>
+<div class="table-note muted"><span>برای دیدن نمودار و جزئیات، روی ردیف هر نماد بزن.</span><span>مرتب‌شده بر اساس امتیاز کیفیت</span></div></div>
 <div class="panel"><b>نمودار کندلی و میانگین‌های متحرک</b><div id="chart"></div><div class="muted">خطوط افقی: ورود، حد ضرر، هدف اول و هدف دوم</div></div>
 <div class="panel"><b>سطوح محاسباتی</b><div class="levels" id="levels"></div></div>
 <div class="panel"><b>دلایل فیلتر تکنیکال</b><ul id="checks"></ul></div>
@@ -38,9 +54,23 @@ $('stamp').textContent='زمان تولید (UTC): '+(__GENERATED__);
 const pick=$('pick');
 if(!data.length){pick.innerHTML='<option>فعلاً سیگنالی با امتیاز لازم وجود ندارد</option>';$('metrics').textContent='هیچ نمادی از فیلترها عبور نکرده است.';}
 else{
+renderTable();
 data.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.quality_label+' '+s.quality_score+'/100 — '+s.symbol+' — '+s.bias+' — '+s.score+'/5';pick.appendChild(o);});
 let chart=null,series={};
+function qualityClass(s){return s.quality_score>=80?'strong':(s.quality_score>=65?'medium':'watch');}
+function renderTable(){
+$('count').textContent=data.length+' فرصت';
+if(!data.length){$('empty').hidden=false;return;}
+$('signal-rows').innerHTML=data.map((s,i)=>'<tr data-index="'+i+'" class="'+(i===0?'active':'')+'">'+
+'<td class="rank">'+(i+1)+'</td><td><span class="coin">'+s.symbol.replace(':USDT','')+'</span></td>'+
+'<td><span class="pill '+(s.bias==='LONG'?'buy':'sell')+'">'+(s.bias==='LONG'?'خرید (LONG)':'فروش (SHORT)')+'</span></td>'+
+'<td><span class="pill '+qualityClass(s)+'">'+s.quality_label+' '+s.quality_score+'/100</span></td>'+
+'<td>'+s.score+'/5</td><td>'+fmt(s.entry)+'</td><td class="short">'+fmt(s.stop_loss)+'</td>'+
+'<td class="long">'+fmt(s.take_profit_1)+'</td><td class="long">'+fmt(s.take_profit_2)+'</td></tr>').join('');
+$('signal-rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-index]');if(!tr)return;pick.value=tr.dataset.index;render(Number(tr.dataset.index));});
+}
 function render(i){
+document.querySelectorAll('#signal-rows tr').forEach(tr=>tr.classList.toggle('active',Number(tr.dataset.index)===i));
 const s=data[i];$('metrics').innerHTML=[
 ['رتبه کیفیت',s.quality_label+' ('+s.quality_score+'/100)'],['جهت',s.bias],['امتیاز فیلتر',s.score+'/5'],['قیمت آخرین کندل بسته',fmt(s.price)],['RSI',s.rsi],['حجم نسبت به میانگین',s.volume_ratio+'x']
 ].map(([a,b])=>'<div class="metric"><small>'+a+'</small><b class="'+(a==='رتبه کیفیت'?'quality':(s.bias==='LONG'?'long':'short'))+'">'+b+'</b></div>').join('');
