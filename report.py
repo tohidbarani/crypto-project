@@ -57,6 +57,20 @@ tbody tr:hover td,tbody tr.active td{border-top:2px solid #67e8f9!important;bord
 tbody tr td:first-child{border-right:3px solid #fbbf24!important}
 tbody tr:hover td:first-child,tbody tr.active td:first-child{border-right:3px solid #22d3ee!important}
 
+/* High-contrast colorful grid: deliberately thick, clearly separated cells */
+.table-wrap{border:3px solid #22d3ee!important;box-shadow:0 0 0 2px #7c3aed,0 0 26px rgba(34,211,238,.28),0 18px 42px rgba(0,0,0,.4)!important}
+table{border-collapse:separate!important;border-spacing:0!important}
+thead th{border:0!important;border-top:3px solid #a78bfa!important;border-bottom:4px solid #22d3ee!important;border-right:3px solid #6366f1!important;background:linear-gradient(135deg,#253b62,#174c66,#38275e)!important;color:#fff!important;font-weight:900!important}
+thead th:first-child{border-right:4px solid #fbbf24!important}
+thead th:last-child{border-left:3px solid #a78bfa!important}
+tbody td{border:0!important;border-top:3px solid #0891b2!important;border-bottom:3px solid #0891b2!important;border-right:3px solid #4f46e5!important;font-weight:800!important;color:#f8fafc}
+tbody tr:nth-child(even) td{border-top-color:#a855f7!important;border-bottom-color:#a855f7!important;border-right-color:#7c3aed!important}
+tbody tr:nth-child(odd) td{border-top-color:#06b6d4!important;border-bottom-color:#06b6d4!important;border-right-color:#0e7490!important}
+tbody td:last-child{border-left:3px solid #7c3aed!important}
+tbody tr td:first-child{border-right:4px solid #f59e0b!important}
+tbody tr:hover td,tbody tr.active td{border-top:4px solid #67e8f9!important;border-bottom:4px solid #67e8f9!important;border-right:3px solid #818cf8!important;background:rgba(8,145,178,.16)!important}
+tbody tr:hover td:first-child,tbody tr.active td:first-child{border-right:4px solid #facc15!important}
+
 .coin{font-weight:bold;color:#f8fafc;direction:ltr;display:inline-block}
 .pill{display:inline-block;padding:5px 10px;border-radius:20px;font-weight:bold;font-size:11px}
 .buy{color:#34d399;background:#064e3b}.sell{color:#fb7185;background:#4c1727}
