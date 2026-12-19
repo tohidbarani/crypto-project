@@ -42,7 +42,7 @@ jobs:
                "| رتبه کیفیت | نماد | جهت | امتیاز | ورود | حد ضرر | هدف ۱ | هدف ۲ |",
                "|---|---|---|---:|---:|---:|---:|---:|---:|"]
           for x in rows:
-              out.append(f"| {x.get('quality_label','—')} ({x.get('quality_score',0)}/100) | {x['symbol']} | {x['bias']} | {x['score']}/5 | {x['entry']} | {x['stop_loss']} | {x['take_profit_1']} | {x['take_profit_2']} |")
+              out.append(f"| {'🟢' if x['quality_label']=='قوی' else ('🟡' if x['quality_label']=='متوسط' else '⚪')} **{x.get('quality_label','—')} {x.get('quality_score',0)}/100** | `{x['symbol'].replace(':USDT','')}` | {'🟢 LONG' if x['bias']=='LONG' else '🔴 SHORT'} | **{x['score']}/5** | `{x['entry']:.8g}` | `{x['stop_loss']:.8g}` | `{x['take_profit_1']:.8g}` | `{x['take_profit_2']:.8g}` |")
           if not rows: out.append("| — | — | فعلاً سیگنالی نیست | — | — | — | — | — |")
           out += ["",f"زمان تولید UTC: {obj.get('generated_utc','-')}","",
                   "> این سطوح صرفاً محاسباتی‌اند و توصیه قطعی یا سفارش واقعی نیستند."]
@@ -63,7 +63,7 @@ jobs:
                  "| رتبه کیفیت | نماد | جهت | امتیاز | ورود | حد ضرر | هدف ۱ | هدف ۲ |",
                  "|---|---|---|---:|---:|---:|---:|---:|---:|"]
           for x in rows:
-              lines.append(f"| {x.get('quality_label','—')} ({x.get('quality_score',0)}/100) | {x['symbol']} | {x['bias']} | {x['score']}/5 | {x['entry']} | {x['stop_loss']} | {x['take_profit_1']} | {x['take_profit_2']} |")
+              lines.append(f"| {'🟢' if x['quality_label']=='قوی' else ('🟡' if x['quality_label']=='متوسط' else '⚪')} **{x.get('quality_label','—')} {x.get('quality_score',0)}/100** | `{x['symbol'].replace(':USDT','')}` | {'🟢 LONG' if x['bias']=='LONG' else '🔴 SHORT'} | **{x['score']}/5** | `{x['entry']:.8g}` | `{x['stop_loss']:.8g}` | `{x['take_profit_1']:.8g}` | `{x['take_profit_2']:.8g}` |")
           if not rows: lines.append("| — | — | فعلاً سیگنالی نیست | — | — | — | — | — |")
           lines += ["","[باز کردن داشبورد نمودار و تحلیل](latest_report.html)"]
           Path("latest_signals.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
