@@ -1,4 +1,4 @@
-name: XT Market Scanner
+name: XT Futures Scanner
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,61 +21,60 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
-      - name: Run signal scanner
+      - name: Scan XT USDT-M perpetual futures
         run: python scanner.py
-      - name: Show symbols and signals in Actions summary
+      - name: Build HTML chart dashboard
+        run: python report.py
+      - name: Show signals in Actions summary
         if: always() && hashFiles('signals.json') != ''
         run: |
           python - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
-          data = json.loads(Path("signals.json").read_text())
-          out = ["## XT Market Scanner — نمادها و وضعیت‌ها", "",
-                 "| نماد | تایم‌فریم | جهت | امتیاز | قیمت | RSI |",
-                 "|---|---:|---|---:|---:|---:|"]
-          for x in data:
-              out.append(f"| {x.get('symbol','-')} | {x.get('timeframe','-')} | {x.get('bias','-')} | {x.get('score','-')}/{x.get('max_score','-')} | {x.get('price','-')} | {x.get('rsi','-')} |")
-          out += ["", f"تعداد نمادهای بررسی‌شده: **{len(data)}**",
-                  "", "> این‌ها خروجی فیلتر تکنیکال‌اند، نه توصیه قطعی خرید یا فروش."]
-          Path(__import__("os").environ["GITHUB_STEP_SUMMARY"]).write_text("\\n".join(out), encoding="utf-8")
+          obj=json.loads(Path("signals.json").read_text(encoding="utf-8"))
+          rows=obj.get("signals", [])
+          out=["## XT USDT-M Futures — آخرین سیگنال‌ها","",
+               "| نماد | جهت | امتیاز | ورود | حد ضرر | هدف ۱ | هدف ۲ |",
+               "|---|---|---:|---:|---:|---:|---:|"]
+          for x in rows:
+              out.append(f"| {x['symbol']} | {x['bias']} | {x['score']}/5 | {x['entry']} | {x['stop_loss']} | {x['take_profit_1']} | {x['take_profit_2']} |")
+          if not rows: out.append("| — | فعلاً سیگنالی نیست | — | — | — | — | — |")
+          out += ["",f"زمان تولید UTC: {obj.get('generated_utc','-')}","",
+                  "> این سطوح صرفاً محاسباتی‌اند و توصیه قطعی یا سفارش واقعی نیستند."]
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(out),encoding="utf-8")
           PY
-      - name: Publish latest signals page in repository
+      - name: Publish latest reports
         if: always() && hashFiles('signals.json') != ''
         run: |
           python - <<'PY'
           import json
           from datetime import datetime, timezone
           from pathlib import Path
-          data = json.loads(Path("signals.json").read_text(encoding="utf-8"))
-          lines = [
-              "# آخرین خروجی اسکنر XT",
-              "",
-              f"زمان تولید گزارش (UTC): {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')}",
-              "",
-              "> این گزارش صرفاً فیلتر تکنیکال آزمایشی است؛ توصیه خرید/فروش نیست. پیش از هر تصمیم، قیمت و شرایط بازار را مستقلاً بررسی کن.",
-              "",
-              "| نماد | تایم‌فریم | جهت | امتیاز | قیمت | RSI |",
-              "|---|---|---|---:|---:|---:|",
-          ]
-          for x in data:
-              lines.append(
-                  f"| {x.get('symbol','-')} | {x.get('timeframe','-')} | "
-                  f"{x.get('bias','-')} | {x.get('score','-')}/{x.get('max_score','-')} | "
-                  f"{x.get('price','-')} | {x.get('rsi','-')} |"
-              )
-          lines += ["", f"تعداد نمادها: **{len(data)}**", "", "فایل خام: [signals.json](signals.json)"]
-          Path("latest_signals.md").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          obj=json.loads(Path("signals.json").read_text(encoding="utf-8"))
+          rows=obj.get("signals", [])
+          lines=["# آخرین خروجی اسکنر فیوچرز XT","",
+                 f"زمان تولید UTC: {obj.get('generated_utc', datetime.now(timezone.utc).isoformat())}","",
+                 "> بازار: قرارداد دائمی خطی USDT-M | تایم‌فریم ۵ دقیقه. این گزارش توصیه قطعی خرید/فروش نیست.","",
+                 "| نماد | جهت | امتیاز | ورود | حد ضرر | هدف ۱ | هدف ۲ |",
+                 "|---|---|---:|---:|---:|---:|---:|"]
+          for x in rows:
+              lines.append(f"| {x['symbol']} | {x['bias']} | {x['score']}/5 | {x['entry']} | {x['stop_loss']} | {x['take_profit_1']} | {x['take_profit_2']} |")
+          if not rows: lines.append("| — | فعلاً سیگنالی نیست | — | — | — | — | — |")
+          lines += ["","[باز کردن داشبورد نمودار و تحلیل](latest_report.html)"]
+          Path("latest_signals.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add latest_signals.md
-          git commit -m "Update latest XT signals report" || echo "No report changes to commit"
+          git add latest_signals.md latest_report.html
+          git commit -m "Update latest XT futures dashboard" || echo "No report changes to commit"
           git push
-      - name: Upload scan output
+      - name: Upload scan outputs
         if: always() && hashFiles('signals.json') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: xt-market-signals
-          path: signals.json
+          name: xt-futures-signals-and-dashboard
+          path: |
+            signals.json
+            latest_report.html
           if-no-files-found: warn
           retention-days: 7
