@@ -1,6 +1,11 @@
 name: XT Futures Scanner
 
 on:
+  push:
+    paths:
+      - "scanner.py"
+      - "report.py"
+      - ".github/workflows/scan.yml"
   workflow_dispatch:
   schedule:
     - cron: '17 */4 * * *'
