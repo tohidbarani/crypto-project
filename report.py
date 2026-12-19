@@ -1,0 +1,68 @@
+"""Build a self-contained HTML dashboard from scanner output."""
+import html
+import json
+from pathlib import Path
+
+data=json.loads(Path("signals.json").read_text(encoding="utf-8"))
+signals=data.get("signals",[])
+payload=json.dumps(signals,ensure_ascii=False,separators=(",",":")).replace("</","<\\/")
+page=r'''<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>داشبورد فیوچرز XT</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e5e7eb;font-family:Tahoma,Arial,sans-serif}
+main{max-width:1180px;margin:auto;padding:18px}.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:22px;margin:8px 0}.muted{color:#94a3b8;font-size:12px}.panel{background:#121c2d;border:1px solid #263449;border-radius:13px;padding:14px;margin-top:14px}
+select{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;padding:10px;min-width:220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
+.metric{background:#1a2639;border-radius:9px;padding:12px}.metric small{display:block;color:#9ca3af;margin-bottom:8px}.metric b{font-size:16px;word-break:break-all}
+#chart{height:430px;width:100%;margin-top:8px}.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.level{padding:10px;background:#1a2639;border-radius:8px}.level small{display:block;color:#9ca3af;margin-bottom:6px}
+ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.warning{color:#fbbf24;line-height:1.9}
+@media(max-width:600px){main{padding:10px}#chart{height:340px}}
+</style></head><body><main>
+<div class="top"><div><h1>داشبورد تحلیل فیوچرز XT</h1><div class="muted" id="stamp"></div></div><select id="pick" aria-label="انتخاب نماد"></select></div>
+<div class="panel"><div class="muted">بازار: قرارداد دائمی خطی USDT-M | تایم‌فریم: ۵ دقیقه | فقط کندل‌های بسته‌شده</div>
+<div class="grid" id="metrics"></div></div>
+<div class="panel"><b>نمودار کندلی و میانگین‌های متحرک</b><div id="chart"></div><div class="muted">خطوط افقی: ورود، حد ضرر، هدف اول و هدف دوم</div></div>
+<div class="panel"><b>سطوح محاسباتی</b><div class="levels" id="levels"></div></div>
+<div class="panel"><b>دلایل فیلتر تکنیکال</b><ul id="checks"></ul></div>
+<div class="panel warning">هشدار: سطوح ورود/حدضرر/اهداف صرفاً محاسبات آزمایشی بر پایه ATR هستند و سفارش واقعی یا توصیه قطعی نیستند. قیمت ممکن است قبل از ورود به سطح، تغییر کند. فیوچرز و اهرم می‌توانند باعث از دست رفتن سریع کل وجه تضمین شوند. XT حساب آزمایشی/تست‌نت در CCXT ارائه نمی‌کند؛ ابتدا فقط روی کاغذ (Paper Trading) بررسی کن.</div>
+</main>
+<script>
+const data=__DATA__;
+const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:10});
+const $=id=>document.getElementById(id);
+$('stamp').textContent='زمان تولید (UTC): '+(__GENERATED__);
+const pick=$('pick');
+if(!data.length){pick.innerHTML='<option>فعلاً سیگنالی با امتیاز لازم وجود ندارد</option>';$('metrics').textContent='هیچ نمادی از فیلترها عبور نکرده است.';}
+else{
+data.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.symbol+' — '+s.bias+' — '+s.score+'/5';pick.appendChild(o);});
+let chart=null,series={};
+function render(i){
+const s=data[i];$('metrics').innerHTML=[
+['جهت',s.bias],['امتیاز',s.score+'/5'],['قیمت آخرین کندل بسته',fmt(s.price)],['RSI',s.rsi],['ATR',s.atr_percent+'%'],['حجم نسبت به میانگین',s.volume_ratio+'x']
+].map(([a,b])=>'<div class="metric"><small>'+a+'</small><b class="'+(s.bias==='LONG'?'long':'short')+'">'+b+'</b></div>').join('');
+$('levels').innerHTML=[['ورود مرجع',s.entry],['حد ضرر',s.stop_loss],['هدف اول',s.take_profit_1],['هدف دوم',s.take_profit_2],['ریسک تا هدف اول','1:1'],['ریسک تا هدف دوم','1:2']].map(([a,b])=>'<div class="level"><small>'+a+'</small><b>'+((typeof b==='number')?fmt(b):b)+'</b></div>').join('');
+$('checks').innerHTML=s.checks.map(x=>'<li>'+x+'</li>').join('')||'<li>موردی ثبت نشده است</li>';
+if(chart){chart.remove();chart=null;}
+const el=$('chart');el.innerHTML='';
+chart=LightweightCharts.createChart(el,{width:el.clientWidth,height:el.clientHeight,layout:{background:{color:'#121c2d'},textColor:'#cbd5e1'},grid:{vertLines:{color:'#263449'},horzLines:{color:'#263449'}},rightPriceScale:{borderColor:'#475569'},timeScale:{borderColor:'#475569',timeVisible:true,secondsVisible:false}});
+const candles=chart.addCandlestickSeries();
+candles.setData(s.chart.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
+for(const [key,color,title] of [['ema9','#fbbf24','EMA 9'],['ema21','#38bdf8','EMA 21'],['ema50','#c084fc','EMA 50']]){
+const line=chart.addLineSeries({color,lineWidth:1,title});line.setData(s.chart.map(c=>({time:c.time,value:c[key]})));
+}
+for(const [price,title,color] of [[s.entry,'ENTRY','#e5e7eb'],[s.stop_loss,'STOP','#fb7185'],[s.take_profit_1,'TP1','#34d399'],[s.take_profit_2,'TP2','#22c55e']]){
+candles.createPriceLine({price,color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title});
+}
+chart.timeScale().fitContent();
+}
+pick.addEventListener('change',()=>render(Number(pick.value)));
+render(0);
+window.addEventListener('resize',()=>{if(chart)chart.applyOptions({width:$('chart').clientWidth});});
+}
+</script></body></html>'''.replace("__DATA__",payload).replace("__GENERATED__",json.dumps(data.get("generated_utc","نامشخص"),ensure_ascii=False))
+Path("latest_report.html").write_text(page,encoding="utf-8")
+print(f"Built latest_report.html with {len(signals)} futures setups")
