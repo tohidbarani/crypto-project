@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   scan:
@@ -30,6 +32,12 @@ jobs:
         run: python scanner.py
       - name: Build HTML chart dashboard
         run: python report.py
+      - name: Prepare GitHub Pages site
+        run: cp latest_report.html index.html
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
       - name: Show signals in Actions summary
         if: always() && hashFiles('signals.json') != ''
         run: |
@@ -83,3 +91,14 @@ jobs:
             latest_report.html
           if-no-files-found: warn
           retention-days: 7
+
+  deploy:
+    needs: scan
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
