@@ -19,7 +19,7 @@ select{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;
 .metric{background:#1a2639;border-radius:9px;padding:12px}.metric small{display:block;color:#9ca3af;margin-bottom:8px}.metric b{font-size:16px;word-break:break-all}
 #chart{height:430px;width:100%;margin-top:8px}.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .level{padding:10px;background:#1a2639;border-radius:8px}.level small{display:block;color:#9ca3af;margin-bottom:6px}
-ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.warning{color:#fbbf24;line-height:1.9}
+ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.warning{color:#fbbf24;line-height:1.9}.quality{font-size:20px;color:#fbbf24}
 @media(max-width:600px){main{padding:10px}#chart{height:340px}}
 </style></head><body><main>
 <div class="top"><div><h1>داشبورد تحلیل فیوچرز XT</h1><div class="muted" id="stamp"></div></div><select id="pick" aria-label="انتخاب نماد"></select></div>
@@ -38,12 +38,12 @@ $('stamp').textContent='زمان تولید (UTC): '+(__GENERATED__);
 const pick=$('pick');
 if(!data.length){pick.innerHTML='<option>فعلاً سیگنالی با امتیاز لازم وجود ندارد</option>';$('metrics').textContent='هیچ نمادی از فیلترها عبور نکرده است.';}
 else{
-data.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.symbol+' — '+s.bias+' — '+s.score+'/5';pick.appendChild(o);});
+data.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.quality_label+' '+s.quality_score+'/100 — '+s.symbol+' — '+s.bias+' — '+s.score+'/5';pick.appendChild(o);});
 let chart=null,series={};
 function render(i){
 const s=data[i];$('metrics').innerHTML=[
-['جهت',s.bias],['امتیاز',s.score+'/5'],['قیمت آخرین کندل بسته',fmt(s.price)],['RSI',s.rsi],['ATR',s.atr_percent+'%'],['حجم نسبت به میانگین',s.volume_ratio+'x']
-].map(([a,b])=>'<div class="metric"><small>'+a+'</small><b class="'+(s.bias==='LONG'?'long':'short')+'">'+b+'</b></div>').join('');
+['رتبه کیفیت',s.quality_label+' ('+s.quality_score+'/100)'],['جهت',s.bias],['امتیاز فیلتر',s.score+'/5'],['قیمت آخرین کندل بسته',fmt(s.price)],['RSI',s.rsi],['حجم نسبت به میانگین',s.volume_ratio+'x']
+].map(([a,b])=>'<div class="metric"><small>'+a+'</small><b class="'+(a==='رتبه کیفیت'?'quality':(s.bias==='LONG'?'long':'short'))+'">'+b+'</b></div>').join('');
 $('levels').innerHTML=[['ورود مرجع',s.entry],['حد ضرر',s.stop_loss],['هدف اول',s.take_profit_1],['هدف دوم',s.take_profit_2],['ریسک تا هدف اول','1:1'],['ریسک تا هدف دوم','1:2']].map(([a,b])=>'<div class="level"><small>'+a+'</small><b>'+((typeof b==='number')?fmt(b):b)+'</b></div>').join('');
 $('checks').innerHTML=s.checks.map(x=>'<li>'+x+'</li>').join('')||'<li>موردی ثبت نشده است</li>';
 if(chart){chart.remove();chart=null;}
