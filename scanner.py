@@ -88,6 +88,29 @@ def score_setup(symbol:str,df:pd.DataFrame)->dict[str,Any]|None:
           "low":round(float(row.low),12),"close":round(float(row.close),12),
           "volume":round(float(row.volume),8),"ema9":round(float(row.ema9),12),
           "ema21":round(float(row.ema21),12),"ema50":round(float(row.ema50),12)})
+    # Draw simple, objective swing trendlines from the latest two local pivots.
+    lows=[(i,c["low"]) for i,c in enumerate(chart) if 2<=i<len(chart)-2 and c["low"]<=min(chart[j]["low"] for j in range(i-2,i+3))]
+    highs=[(i,c["high"]) for i,c in enumerate(chart) if 2<=i<len(chart)-2 and c["high"]>=max(chart[j]["high"] for j in range(i-2,i+3))]
+    def projected_line(pivots):
+        if len(pivots)<2: return []
+        (i1,v1),(i2,v2)=pivots[-2:]
+        if i2==i1: return []
+        slope=(v2-v1)/(i2-i1)
+        return [{"time":c["time"],"value":round(v1+slope*(i-i1),12)} for i,c in enumerate(chart)]
+    support_trendline=projected_line(lows)
+    resistance_trendline=projected_line(highs)
+    trend_state=("صعودی" if x.ema9>x.ema21>x.ema50 else ("نزولی" if x.ema9<x.ema21<x.ema50 else "خنثی/ترکیبی"))
+    momentum_state=("رو به تقویت" if x.macd_hist>p.macd_hist else ("رو به تضعیف" if x.macd_hist<p.macd_hist else "بدون تغییر"))
+    rsi_state=("اشباع خرید" if x.rsi>=70 else ("اشباع فروش" if x.rsi<=30 else ("متمایل به صعود" if x.rsi>50 else "متمایل به نزول")))
+    volume_state=("بالاتر از میانگین" if volume_ratio>1 else "پایین‌تر از میانگین")
+    analysis=[
+      "روند میانگین‌ها: "+trend_state,
+      "شتاب MACD: "+momentum_state,
+      "وضعیت RSI: "+rsi_state+" ("+str(round(rsi_value,2))+")",
+      "حجم معاملات: "+volume_state+" ("+str(round(volume_ratio,2))+" برابر میانگین ۲۰ کندل)",
+      "نوسان ATR: "+str(round(float(atr/price*100),3))+" درصد قیمت",
+      "جهت سیگنال: "+("خرید (LONG)" if bias=="LONG" else "فروش (SHORT)")+"؛ امتیاز فیلتر "+str(points)+"/5"
+    ]
     return {"symbol":symbol,"market_type":"XT USDT-M Perpetual","timeframe":TIMEFRAME,
       "bias":bias,"score":points,"max_score":5,"quality_score":quality,"quality_label":quality_label,"price":price,"entry":round(entry,12),
       "stop_loss":round(stop,12),"take_profit_1":round(tp1,12),"take_profit_2":round(tp2,12),
@@ -96,6 +119,7 @@ def score_setup(symbol:str,df:pd.DataFrame)->dict[str,Any]|None:
       "volume_ratio":round(float(x.volume/x.volume_avg),2) if x.volume_avg else None,
       "checks":[k for k,v in checks.items() if v],
       "candle_utc":datetime.fromtimestamp(float(x.timestamp)/1000,tz=timezone.utc).isoformat(),
+      "analysis":analysis,"support_trendline":support_trendline,"resistance_trendline":resistance_trendline,
       "chart":chart}
 
 def liquid_usdt_perpetual_symbols(exchange)->list[str]:
