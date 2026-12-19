@@ -67,6 +67,17 @@ def score_setup(symbol:str,df:pd.DataFrame)->dict[str,Any]|None:
     up,down=sum(map(bool,bullish.values())),sum(map(bool,bearish.values()))
     if max(up,down)<MIN_SCORE or up==down: return None
     bias,points,checks=("LONG",up,bullish) if up>down else ("SHORT",down,bearish)
+    # Secondary technical-confluence ranking; not a win probability.
+    rsi_value=float(x.rsi)
+    rsi_quality=max(0.0,1.0-abs(rsi_value-(60 if bias=="LONG" else 40))/20.0)
+    volume_ratio=float(x.volume/x.volume_avg) if x.volume_avg else 0.0
+    volume_quality=min(1.0,max(0.0,(volume_ratio-1.0)/2.0))
+    trend_gap=(abs(float(x.ema9-x.ema21))+abs(float(x.ema21-x.ema50)))/atr
+    trend_quality=min(1.0,trend_gap/1.5)
+    momentum=abs(float(x.macd_hist-p.macd_hist))/atr
+    momentum_quality=min(1.0,momentum/0.08)
+    quality=round(points*12 + volume_quality*15 + rsi_quality*10 + trend_quality*10 + momentum_quality*5)
+    quality_label="قوی" if quality>=80 else ("متوسط" if quality>=65 else "مراقب")
     risk=1.5*atr
     if bias=="LONG": entry,stop,tp1,tp2=price,price-risk,price+risk,price+2*risk
     else: entry,stop,tp1,tp2=price,price+risk,price-risk,price-2*risk
@@ -78,7 +89,7 @@ def score_setup(symbol:str,df:pd.DataFrame)->dict[str,Any]|None:
           "volume":round(float(row.volume),8),"ema9":round(float(row.ema9),12),
           "ema21":round(float(row.ema21),12),"ema50":round(float(row.ema50),12)})
     return {"symbol":symbol,"market_type":"XT USDT-M Perpetual","timeframe":TIMEFRAME,
-      "bias":bias,"score":points,"max_score":5,"price":price,"entry":round(entry,12),
+      "bias":bias,"score":points,"max_score":5,"quality_score":quality,"quality_label":quality_label,"price":price,"entry":round(entry,12),
       "stop_loss":round(stop,12),"take_profit_1":round(tp1,12),"take_profit_2":round(tp2,12),
       "risk_atr":round(risk,12),"rr_tp1":"1:1","rr_tp2":"1:2",
       "rsi":round(float(x.rsi),2),"atr_percent":round(float(atr/price*100),3),
@@ -117,7 +128,7 @@ def scan()->list[dict[str,Any]]:
         except (ccxt.BaseError,ValueError,KeyError,TypeError) as exc:
             log.warning("Skipped %s: %s",symbol,exc)
         time.sleep(PAUSE_SECONDS)
-    return sorted(found,key=lambda x:(x["score"],x["volume_ratio"] or 0),reverse=True)
+    return sorted(found,key=lambda x:(x["quality_score"],x["score"],x["volume_ratio"] or 0),reverse=True)
 
 def main():
     try: signals=scan()
