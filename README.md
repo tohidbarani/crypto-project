@@ -4,6 +4,9 @@ A free, **signal-only** scanner for public XT market data. It scans liquid USDT 
 
 > No orders are placed. No private account access or API keys are needed. Signals are research prompts, not guarantees or financial advice. Crypto derivatives and leverage can cause rapid loss of the entire margin.
 
+## Latest scan
+After each successful scan, the workflow updates [آخرین خروجی اسکنر XT](latest_signals.md) with the latest symbol table. The report is refreshed automatically every four hours or when manually started.
+
 ## Requirements
 - Python 3.10+
 - Internet access to public market-data endpoints
