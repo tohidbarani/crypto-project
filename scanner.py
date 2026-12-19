@@ -1,151 +1,137 @@
-"""XT public market scanner. Signal-only; never places orders."""
+"""XT USDT-M perpetual futures scanner. Signal-only; never places orders."""
 from __future__ import annotations
-import json
-import logging
-import time
+import json, logging, time
 from datetime import datetime, timezone
 from typing import Any
-
 import ccxt
 import numpy as np
 import pandas as pd
 
-EXCHANGE_ID = "xt"
-TIMEFRAME = "5m"
-TOP_MARKETS = 25
-MIN_QUOTE_VOLUME = 100_000.0
-CANDLE_LIMIT = 180
-MIN_SCORE = 4
-PAUSE_SECONDS = 0.25
+EXCHANGE_ID="xt"
+TIMEFRAME="5m"
+TOP_MARKETS=25
+MIN_QUOTE_VOLUME=100_000.0
+CANDLE_LIMIT=180
+CHART_CANDLES=100
+MIN_SCORE=4
+PAUSE_SECONDS=0.30
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
-log = logging.getLogger("xt-scanner")
-
+log=logging.getLogger("xt-futures-scanner")
 
 def make_exchange():
-    return getattr(ccxt, EXCHANGE_ID)({
-        "enableRateLimit": True, "timeout": 20000,
-        "options": {"defaultType": "spot"},
-    })
+    return getattr(ccxt, EXCHANGE_ID)({"enableRateLimit":True,"timeout":25000,"options":{"defaultType":"swap"}})
 
+def ema(s:pd.Series,n:int)->pd.Series:
+    return s.ewm(span=n,adjust=False).mean()
 
-def ema(s: pd.Series, n: int) -> pd.Series:
-    return s.ewm(span=n, adjust=False).mean()
+def rsi(s:pd.Series,n:int=14)->pd.Series:
+    d=s.diff()
+    gain=d.clip(lower=0).ewm(alpha=1/n,adjust=False).mean()
+    loss=(-d.clip(upper=0)).ewm(alpha=1/n,adjust=False).mean()
+    rs=gain/loss.replace(0,np.nan)
+    return 100-100/(1+rs)
 
-
-def rsi(s: pd.Series, n: int = 14) -> pd.Series:
-    delta = s.diff()
-    gain = delta.clip(lower=0).ewm(alpha=1/n, adjust=False).mean()
-    loss = (-delta.clip(upper=0)).ewm(alpha=1/n, adjust=False).mean()
-    rs = gain / loss.replace(0, np.nan)
-    return 100 - 100 / (1 + rs)
-
-
-def indicators(candles: list[list[float]]) -> pd.DataFrame:
-    df = pd.DataFrame(candles, columns=["timestamp","open","high","low","close","volume"])
+def indicators(candles:list[list[float]])->pd.DataFrame:
+    df=pd.DataFrame(candles,columns=["timestamp","open","high","low","close","volume"])
     for c in ["open","high","low","close","volume"]:
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    df["ema9"], df["ema21"], df["ema50"] = ema(df.close,9), ema(df.close,21), ema(df.close,50)
-    df["rsi"] = rsi(df.close)
-    macd = ema(df.close,12) - ema(df.close,26)
-    df["macd_hist"] = macd - ema(macd,9)
-    prev = df.close.shift(1)
-    tr = pd.concat([df.high-df.low, (df.high-prev).abs(), (df.low-prev).abs()], axis=1).max(axis=1)
-    df["atr"] = tr.rolling(14).mean()
-    df["volume_avg"] = df.volume.rolling(20).mean()
+        df[c]=pd.to_numeric(df[c],errors="coerce")
+    df["ema9"],df["ema21"],df["ema50"]=ema(df.close,9),ema(df.close,21),ema(df.close,50)
+    df["rsi"]=rsi(df.close)
+    macd=ema(df.close,12)-ema(df.close,26)
+    df["macd_hist"]=macd-ema(macd,9)
+    prev=df.close.shift(1)
+    tr=pd.concat([df.high-df.low,(df.high-prev).abs(),(df.low-prev).abs()],axis=1).max(axis=1)
+    df["atr"]=tr.rolling(14).mean()
+    df["volume_avg"]=df.volume.rolling(20).mean()
     return df.dropna().reset_index(drop=True)
 
+def score_setup(symbol:str,df:pd.DataFrame)->dict[str,Any]|None:
+    # Ignore the still-forming candle; calculate from the last fully closed candle.
+    if len(df)<60: return None
+    x,p=df.iloc[-2],df.iloc[-3]
+    price,atr=float(x.close),float(x.atr)
+    if price<=0 or atr<=0 or not np.isfinite(atr): return None
+    bullish={
+      "EMA 9 > EMA 21 > EMA 50":x.ema9>x.ema21>x.ema50,
+      "RSI 50–70":50<=x.rsi<=70,
+      "MACD histogram rising":x.macd_hist>p.macd_hist,
+      "Price above EMA 21":price>x.ema21,
+      "Volume above 20-candle average":x.volume>x.volume_avg}
+    bearish={
+      "EMA 9 < EMA 21 < EMA 50":x.ema9<x.ema21<x.ema50,
+      "RSI 30–50":30<=x.rsi<=50,
+      "MACD histogram falling":x.macd_hist<p.macd_hist,
+      "Price below EMA 21":price<x.ema21,
+      "Volume above 20-candle average":x.volume>x.volume_avg}
+    up,down=sum(map(bool,bullish.values())),sum(map(bool,bearish.values()))
+    if max(up,down)<MIN_SCORE or up==down: return None
+    bias,points,checks=("LONG",up,bullish) if up>down else ("SHORT",down,bearish)
+    risk=1.5*atr
+    if bias=="LONG": entry,stop,tp1,tp2=price,price-risk,price+risk,price+2*risk
+    else: entry,stop,tp1,tp2=price,price+risk,price-risk,price-2*risk
+    chart=[]
+    for _,row in df.iloc[-(CHART_CANDLES+1):-1].iterrows():
+        chart.append({"time":int(float(row.timestamp)//1000),
+          "open":round(float(row.open),12),"high":round(float(row.high),12),
+          "low":round(float(row.low),12),"close":round(float(row.close),12),
+          "volume":round(float(row.volume),8),"ema9":round(float(row.ema9),12),
+          "ema21":round(float(row.ema21),12),"ema50":round(float(row.ema50),12)})
+    return {"symbol":symbol,"market_type":"XT USDT-M Perpetual","timeframe":TIMEFRAME,
+      "bias":bias,"score":points,"max_score":5,"price":price,"entry":round(entry,12),
+      "stop_loss":round(stop,12),"take_profit_1":round(tp1,12),"take_profit_2":round(tp2,12),
+      "risk_atr":round(risk,12),"rr_tp1":"1:1","rr_tp2":"1:2",
+      "rsi":round(float(x.rsi),2),"atr_percent":round(float(atr/price*100),3),
+      "volume_ratio":round(float(x.volume/x.volume_avg),2) if x.volume_avg else None,
+      "checks":[k for k,v in checks.items() if v],
+      "candle_utc":datetime.fromtimestamp(float(x.timestamp)/1000,tz=timezone.utc).isoformat(),
+      "chart":chart}
 
-def score_setup(symbol: str, df: pd.DataFrame) -> dict[str, Any] | None:
-    if len(df) < 60:
-        return None
-    x, p = df.iloc[-1], df.iloc[-2]
-    price = float(x.close)
-    if price <= 0:
-        return None
-    bullish = {
-        "EMA 9 > EMA 21 > EMA 50": x.ema9 > x.ema21 > x.ema50,
-        "RSI 50–70": 50 <= x.rsi <= 70,
-        "MACD histogram rising": x.macd_hist > p.macd_hist,
-        "Price above EMA 21": price > x.ema21,
-        "Volume above 20-candle average": x.volume > x.volume_avg,
-    }
-    bearish = {
-        "EMA 9 < EMA 21 < EMA 50": x.ema9 < x.ema21 < x.ema50,
-        "RSI 30–50": 30 <= x.rsi <= 50,
-        "MACD histogram falling": x.macd_hist < p.macd_hist,
-        "Price below EMA 21": price < x.ema21,
-        "Volume above 20-candle average": x.volume > x.volume_avg,
-    }
-    up, down = sum(map(bool, bullish.values())), sum(map(bool, bearish.values()))
-    if max(up, down) < MIN_SCORE or up == down:
-        return None
-    bias, points, checks = ("LONG BIAS", up, bullish) if up > down else ("SHORT BIAS", down, bearish)
-    return {
-        "symbol": symbol, "timeframe": TIMEFRAME, "bias": bias,
-        "score": points, "max_score": 5, "price": price,
-        "rsi": round(float(x.rsi), 2),
-        "atr_percent": round(float(x.atr / price * 100), 3),
-        "volume_ratio": round(float(x.volume / x.volume_avg), 2) if x.volume_avg else None,
-        "checks": [k for k,v in checks.items() if v],
-        "candle_utc": datetime.fromtimestamp(float(x.timestamp)/1000, tz=timezone.utc).isoformat(),
-    }
-
-
-def liquid_usdt_symbols(exchange) -> list[str]:
-    markets = exchange.load_markets()
-    tickers = exchange.fetch_tickers()
-    ranked = []
-    for symbol, market in markets.items():
-        if not market.get("active", True) or market.get("spot") is False or market.get("quote") != "USDT":
-            continue
-        ticker = tickers.get(symbol) or {}
-        qv = ticker.get("quoteVolume")
-        if qv is None and ticker.get("baseVolume") is not None and ticker.get("last") is not None:
-            qv = float(ticker["baseVolume"]) * float(ticker["last"])
-        if qv is not None and float(qv) >= MIN_QUOTE_VOLUME:
-            ranked.append((symbol, float(qv)))
-    ranked.sort(key=lambda z: z[1], reverse=True)
+def liquid_usdt_perpetual_symbols(exchange)->list[str]:
+    markets=exchange.load_markets()
+    symbols=[s for s,m in markets.items() if m.get("active",True) and m.get("swap") is True
+      and m.get("linear") is True and m.get("quote")=="USDT" and m.get("settle")=="USDT"]
+    tickers=exchange.fetch_tickers(symbols)
+    ranked=[]
+    for symbol in symbols:
+        t=tickers.get(symbol) or {}
+        qv=t.get("quoteVolume")
+        if qv is None and t.get("baseVolume") is not None and t.get("last") is not None:
+            qv=float(t["baseVolume"])*float(t["last"])
+        if qv is not None and float(qv)>=MIN_QUOTE_VOLUME: ranked.append((symbol,float(qv)))
+    ranked.sort(key=lambda z:z[1],reverse=True)
     return [s for s,_ in ranked[:TOP_MARKETS]]
 
-
-def scan() -> list[dict[str, Any]]:
-    exchange = make_exchange()
-    symbols = liquid_usdt_symbols(exchange)
-    log.info("Scanning %d XT spot USDT markets on %s", len(symbols), TIMEFRAME)
-    found = []
-    for i, symbol in enumerate(symbols, 1):
+def scan()->list[dict[str,Any]]:
+    exchange=make_exchange()
+    symbols=liquid_usdt_perpetual_symbols(exchange)
+    log.info("Scanning %d XT USDT-M perpetual markets on %s",len(symbols),TIMEFRAME)
+    found=[]
+    for i,symbol in enumerate(symbols,1):
         try:
-            candles = exchange.fetch_ohlcv(symbol, timeframe=TIMEFRAME, limit=CANDLE_LIMIT)
+            candles=exchange.fetch_ohlcv(symbol,timeframe=TIMEFRAME,limit=CANDLE_LIMIT)
             if candles:
-                result = score_setup(symbol, indicators(candles))
-                if result:
-                    found.append(result)
-            log.info("%d/%d checked: %s", i, len(symbols), symbol)
-        except (ccxt.BaseError, ValueError, KeyError) as exc:
-            log.warning("Skipped %s: %s", symbol, exc)
+                result=score_setup(symbol,indicators(candles))
+                if result: found.append(result)
+            log.info("%d/%d checked: %s",i,len(symbols),symbol)
+        except (ccxt.BaseError,ValueError,KeyError,TypeError) as exc:
+            log.warning("Skipped %s: %s",symbol,exc)
         time.sleep(PAUSE_SECONDS)
-    return sorted(found, key=lambda x: x["score"], reverse=True)
-
+    return sorted(found,key=lambda x:(x["score"],x["volume_ratio"] or 0),reverse=True)
 
 def main():
-    try:
-        signals = scan()
+    try: signals=scan()
     except Exception as exc:
-        log.exception("Scan failed: %s", exc)
+        log.exception("Scan failed: %s",exc)
         raise SystemExit(1)
-    print(f"\nXT SCAN | {TIMEFRAME} | {datetime.now(timezone.utc).isoformat()}")
-    if not signals:
-        print("No setups passed the filters. This is normal.")
+    generated=datetime.now(timezone.utc).isoformat()
+    print(f"\nXT USDT-M PERPETUAL SCAN | {TIMEFRAME} | {generated}")
+    if not signals: print("No setups passed the filters. This is normal.")
     for s in signals:
-        print(f"{s['symbol']:<18} {s['bias']:<10} score={s['score']}/5 "
-              f"RSI={s['rsi']} ATR={s['atr_percent']}%")
-        for check in s["checks"]:
-            print("  +", check)
-    with open("signals.json", "w", encoding="utf-8") as f:
-        json.dump(signals, f, ensure_ascii=False, indent=2)
-    print(f"Saved {len(signals)} candidate(s) to signals.json. No orders placed.")
+        print(f'{s["symbol"]:<22} {s["bias"]:<5} {s["score"]}/5 entry={s["entry"]} SL={s["stop_loss"]} TP1={s["take_profit_1"]} TP2={s["take_profit_2"]}')
+    with open("signals.json","w",encoding="utf-8") as f:
+        json.dump({"generated_utc":generated,"market_type":"XT USDT-M Perpetual",
+          "timeframe":TIMEFRAME,"signals":signals},f,ensure_ascii=False,indent=2)
+    print(f"Saved {len(signals)} candidate(s). No orders placed.")
 
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
