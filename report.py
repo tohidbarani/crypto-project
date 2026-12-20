@@ -85,9 +85,9 @@ ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.wa
 <div class="panel"><div class="muted">بازار: قرارداد دائمی خطی USDT-M | تایم‌فریم: ۵ دقیقه | فقط کندل‌های بسته‌شده</div>
 <div class="grid" id="metrics"></div></div>
 <div class="panel"><div class="top"><b>جدول فرصت‌های شناسایی‌شده</b><span class="muted" id="count"></span></div>
-<div class="table-wrap"><table><thead><tr><th>رتبه</th><th>نماد</th><th>جهت</th><th>کیفیت</th><th>امتیاز</th><th>ورود مرجع</th><th>حد ضرر</th><th>هدف اول</th><th>هدف دوم</th></tr></thead><tbody id="signal-rows"></tbody></table><div id="empty" class="empty" hidden>در این اسکن سیگنالی پیدا نشد.</div></div>
+<div class="table-wrap"><table><thead><tr><th>رتبه</th><th>نماد</th><th>جهت</th><th>کیفیت</th><th>امتیاز</th><th>ورود مرجع</th><th>حد ضرر</th><th>هدف اول</th><th>هدف دوم</th><th>هدف سوم</th></tr></thead><tbody id="signal-rows"></tbody></table><div id="empty" class="empty" hidden>در این اسکن سیگنالی پیدا نشد.</div></div>
 <div class="table-note muted"><span>برای دیدن نمودار و تحلیل، روی نام جفت‌ارز یا ردیف آن بزن.</span><span>مرتب‌شده بر اساس امتیاز کیفیت</span></div></div>
-<div class="panel"><b>نمودار کندلی و میانگین‌های متحرک</b><div id="chart"></div><div class="muted">خطوط افقی: ورود، حد ضرر، هدف اول و هدف دوم</div></div>
+<div class="panel"><b>نمودار کندلی و میانگین‌های متحرک</b><div id="chart"></div><div class="muted">خطوط افقی: ورود، حد ضرر و سه هدف قیمتی</div></div>
 <div class="panel"><b>سطوح محاسباتی</b><div class="levels" id="levels"></div></div>
 <div class="panel"><b>دلایل فیلتر تکنیکال</b><ul id="checks"></ul></div>
 <div class="panel"><b>تحلیل تکنیکال نماد انتخابی</b><ul id="analysis"></ul></div>
@@ -113,7 +113,7 @@ $('signal-rows').innerHTML=data.map((s,i)=>'<tr data-index="'+i+'" class="'+(i==
 '<td><span class="pill '+(s.bias==='LONG'?'buy':'sell')+'">'+(s.bias==='LONG'?'خرید (LONG)':'فروش (SHORT)')+'</span></td>'+
 '<td><span class="pill '+qualityClass(s)+'">'+s.quality_label+' '+s.quality_score+'/100</span></td>'+
 '<td>'+s.score+'/5</td><td>'+fmt(s.entry)+'</td><td class="short">'+fmt(s.stop_loss)+'</td>'+
-'<td class="long">'+fmt(s.take_profit_1)+'</td><td class="long">'+fmt(s.take_profit_2)+'</td></tr>').join('');
+'<td class="long">'+fmt(s.take_profit_1)+'</td><td class="long">'+fmt(s.take_profit_2)+'</td><td class="long">'+fmt(s.take_profit_3)+'</td></tr>').join('');
 $('signal-rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-index]');if(!tr)return;pick.value=tr.dataset.index;render(Number(tr.dataset.index));});
 }
 function render(i){
@@ -121,7 +121,7 @@ document.querySelectorAll('#signal-rows tr').forEach(tr=>tr.classList.toggle('ac
 const s=data[i];$('metrics').innerHTML=[
 ['رتبه کیفیت',s.quality_label+' ('+s.quality_score+'/100)'],['جهت',s.bias],['امتیاز فیلتر',s.score+'/5'],['قیمت آخرین کندل بسته',fmt(s.price)],['RSI',s.rsi],['حجم نسبت به میانگین',s.volume_ratio+'x']
 ].map(([a,b])=>'<div class="metric"><small>'+a+'</small><b class="'+(a==='رتبه کیفیت'?'quality':(s.bias==='LONG'?'long':'short'))+'">'+b+'</b></div>').join('');
-$('levels').innerHTML=[['ورود مرجع',s.entry],['حد ضرر',s.stop_loss],['هدف اول',s.take_profit_1],['هدف دوم',s.take_profit_2],['ریسک تا هدف اول','1:1'],['ریسک تا هدف دوم','1:2']].map(([a,b])=>'<div class="level"><small>'+a+'</small><b>'+((typeof b==='number')?fmt(b):b)+'</b></div>').join('');
+$('levels').innerHTML=[['ورود مرجع',s.entry],['حد ضرر',s.stop_loss],['هدف اول',s.take_profit_1],['هدف دوم',s.take_profit_2],['هدف سوم',s.take_profit_3],['ریسک تا هدف اول','1:1'],['ریسک تا هدف دوم','1:2'],['ریسک تا هدف سوم','1:3']].map(([a,b])=>'<div class="level"><small>'+a+'</small><b>'+((typeof b==='number')?fmt(b):b)+'</b></div>').join('');
 $('checks').innerHTML=s.checks.map(x=>'<li>'+x+'</li>').join('')||'<li>موردی ثبت نشده است</li>';
 $('analysis').innerHTML=(s.analysis||[]).map(x=>'<li>'+x+'</li>').join('')+
 '<li>خط روند حمایت: '+(s.support_trendline&&s.support_trendline.length?'بر اساس دو کف نوسانی اخیر رسم شده':'داده کافی برای رسم خط معتبر وجود ندارد')+'</li>'+
@@ -137,7 +137,7 @@ const line=chart.addLineSeries({color,lineWidth:1,title});line.setData(s.chart.m
 for(const [points,color,title] of [[s.support_trendline,'#2dd4bf','Support trend'],[s.resistance_trendline,'#f97316','Resistance trend']]){
 if(points&&points.length){const trend=chart.addLineSeries({color,lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,title});trend.setData(points);}
 }
-for(const [price,title,color] of [[s.entry,'ENTRY','#e5e7eb'],[s.stop_loss,'STOP','#fb7185'],[s.take_profit_1,'TP1','#34d399'],[s.take_profit_2,'TP2','#22c55e']]){
+for(const [price,title,color] of [[s.entry,'ENTRY','#e5e7eb'],[s.stop_loss,'STOP','#fb7185'],[s.take_profit_1,'TP1','#34d399'],[s.take_profit_2,'TP2','#22c55e'],[s.take_profit_3,'TP3','#16a34a']]){
 candles.createPriceLine({price,color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title});
 }
 chart.timeScale().fitContent();
