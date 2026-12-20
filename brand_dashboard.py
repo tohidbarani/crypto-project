@@ -41,6 +41,23 @@ thead th{background:linear-gradient(120deg,#173b66,#1e5684,#173b66)!important;bo
 #chart{min-height:340px}
 @media(max-width:900px){.pro-overview{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.pro-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.pro-brand{padding:14px}.pro-brand h1{font-size:18px}.pro-logo{width:40px;height:40px}}
+
+/* CRYPTO PRO Blue Edition — high contrast, readable typography */
+body{color:#f1f7ff!important}
+.muted,.table-note,.pro-stat small{color:#c5d9ef!important}
+.pro-stat strong{color:#ffffff!important;text-shadow:0 1px 8px rgba(56,189,248,.12)}
+.pro-stat em{color:#a9d5ff!important}
+.panel,.panel p,.panel label,.panel b{color:#eaf4ff}
+.pro-performance h3{color:#fbbf24!important;font-weight:800}
+.pro-bar-row{color:#d7e8fa!important}
+.pro-bar-row b{color:#ffffff!important}
+thead th{color:#ffffff!important;text-shadow:0 1px 5px rgba(0,0,0,.45)}
+tbody td{color:#f1f7ff!important}
+.coin{color:#ffffff!important}
+.long,.buy,.strong{color:#6ee7b7!important}
+.short,.sell{color:#fda4af!important}
+.warning{color:#fcd34d!important}
+select{color:#f8fbff!important}
 """
 brand = """
 <div class="pro-brand">
