@@ -42,17 +42,10 @@ def show(value):
     return str(value)
 
 def main():
-    updates = api("getUpdates")
-    chat_ids = set()
-    for update in updates:
-        msg = update.get("message") or update.get("edited_message") or {}
-        chat = msg.get("chat") or {}
-        if (msg.get("text") or "").strip().startswith("/start") and chat.get("id") is not None:
-            chat_ids.add(str(chat["id"]))
-
-    if not chat_ids:
-        print("NO_SUBSCRIBER: No /start update found.")
-        return
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not chat_id:
+        raise SystemExit("ERROR: TELEGRAM_CHAT_ID secret is missing or empty.")
+    chat_ids = {chat_id}
 
     report_path = Path("signals.json")
     if not report_path.exists():
