@@ -86,6 +86,14 @@ def main():
             tp1 = escape(show(item.get("take_profit_1")))
             tp2 = escape(show(item.get("take_profit_2")))
             tp3 = escape(show(item.get("take_profit_3")))
+            tracking = item.get("target_tracking", [])
+            def target_line(n, price):
+                state = tracking[n-1] if len(tracking) >= n else {}
+                mark = "✅" if state.get("hit") else "⬜"
+                pct = f'{float(state.get("profit_pct", 0)):+.2f}%'
+                return f"{mark} <b>هدف {n}</b> <code>{price}</code>  <b>{pct}</b>"
+            status = item.get("tracking_status", "OPEN")
+            status_text = {"OPEN":"در حال پیگیری","STOP":"استاپ فعال شد","COMPLETED":"هر سه هدف فتح شد"}.get(status, status)
             card = (
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"🔹 <b>#{index}  {symbol}</b>\n"
@@ -95,9 +103,10 @@ def main():
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"🟦 ورود       <code>{entry}</code>\n"
                 f"🟥 حد ضرر    <code>{stop}</code>\n"
-                f"🟩 هدف اول    <code>{tp1}</code>\n"
-                f"🟩 هدف دوم   <code>{tp2}</code>\n"
-                f"🟩 هدف سوم   <code>{tp3}</code>"
+                f"{target_line(1, tp1)}\n"
+                f"{target_line(2, tp2)}\n"
+                f"{target_line(3, tp3)}\n"
+                f"📍 وضعیت: <b>{escape(str(status_text))}</b>"
             )
             messages.append(card)
 
