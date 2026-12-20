@@ -75,18 +75,28 @@ def main():
     def hit_count(n):
         return sum(bool(x.get(f"tp{n}_hit")) for x in trades)
     resolved_count = len(resolved)
-    stats_lines = [
-        "📊 <b>آمار عملکرد سیگنال‌ها (از شروع ثبت)</b>",
-        f"🧾 کل سیگنال‌های ثبت‌شده: <b>{total_trades}</b>",
-        f"🟢 تکمیل هر سه هدف: <b>{completed_count}</b>",
-        f"🔴 برخورد به استاپ: <b>{stop_count}</b>",
-        f"⏳ هنوز باز: <b>{open_count}</b>",
+    def pct(value, base):
+        return f"{(value / base * 100):.1f}%" if base else "—"
+    # Telegram does not support HTML table tags; use a compact monospaced table.
+    table_rows = [
+        "شاخص                  تعداد      نرخ",
+        "──────────────────────────────────",
+        f"🎯 لمس هدف اول       {hit_count(1):>5}      {pct(hit_count(1), resolved_count):>6}",
+        f"🎯 لمس هدف دوم       {hit_count(2):>5}      {pct(hit_count(2), resolved_count):>6}",
+        f"🎯 لمس هدف سوم       {hit_count(3):>5}      {pct(hit_count(3), resolved_count):>6}",
+        "──────────────────────────────────",
+        f"🟢 تکمیل هر سه هدف    {completed_count:>5}      {pct(completed_count, total_trades):>6}",
+        f"🔴 برخورد به استاپ    {stop_count:>5}      {pct(stop_count, total_trades):>6}",
+        f"⏳ معاملات باز        {open_count:>5}      {pct(open_count, total_trades):>6}",
     ]
-    for n in (1, 2, 3):
-        hits = hit_count(n)
-        rate = (hits / resolved_count * 100) if resolved_count else 0
-        stats_lines.append(f"🎯 هدف {n}: <b>{hits}</b> مورد لمس‌شده | نرخ در معاملات تعیین‌تکلیف‌شده: <b>{rate:.1f}%</b>")
-    stats_lines.append(f"📌 مبنای نرخ‌ها: {resolved_count} سیگنال تعیین‌تکلیف‌شده؛ سیگنال‌های باز در درصدها محاسبه نشده‌اند.")
+    stats_message = (
+        "📊 <b>آمار عملکرد سیگنال‌ها</b>\n"
+        f"🧾 کل سیگنال‌های ثبت‌شده: <b>{total_trades}</b>\n"
+        f"📌 تعیین‌تکلیف‌شده: <b>{resolved_count}</b>\n"
+        "<pre>" + escape("\\n".join(table_rows)) + "</pre>\n"
+        "ℹ️ نرخ لمس هدف‌ها بر اساس سیگنال‌های تعیین‌تکلیف‌شده محاسبه شده؛ "
+        "نرخ استاپ و تکمیل بر اساس کل سیگنال‌هاست."
+    )
     timeframe = escape(show(data.get("timeframe", "5m")))
     generated = escape(show(data.get("generated_utc", "—")))
 
@@ -136,7 +146,7 @@ def main():
             )
             messages.append(card)
 
-    messages.append("\\n".join(stats_lines))
+    messages.append(stats_message)
 
     if len(signals) > 10:
         messages.append(f"➕ تعداد {len(signals) - 10} نماد دیگر در گزارش کامل موجود است.")
