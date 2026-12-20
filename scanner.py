@@ -154,6 +154,87 @@ def scan()->list[dict[str,Any]]:
         time.sleep(PAUSE_SECONDS)
     return sorted(found,key=lambda x:(x["quality_score"],x["score"],x["volume_ratio"] or 0),reverse=True)
 
+
+def update_trade_tracking(exchange, signals:list[dict[str,Any]])->None:
+    """Track signal outcomes across scheduled scans using closed 5m candles only."""
+    from datetime import timedelta
+    path="trade_history.json"
+    try:
+        history=json.load(open(path,encoding="utf-8")) if __import__("os").path.exists(path) else {}
+    except (OSError,json.JSONDecodeError):
+        history={}
+    now_ms=int(time.time()*1000)
+    timeframe_ms=5*60*1000
+    # Update previously opened paper signals in chronological candle order.
+    for key,trade in list(history.items()):
+        if trade.get("status")!="OPEN":
+            continue
+        try:
+            since=int(trade.get("last_checked_ms",trade["signal_ms"]))+1
+            candles=exchange.fetch_ohlcv(trade["symbol"],timeframe=TIMEFRAME,since=since,limit=500)
+            for candle in candles:
+                ts,op,high,low,close,volume=candle
+                if int(ts)+timeframe_ms>now_ms:
+                    continue
+                stop=float(trade["stop_loss"])
+                targets=[float(trade[f"take_profit_{n}"]) for n in (1,2,3)]
+                long=trade["bias"]=="LONG"
+                stop_hit=(float(low)<=stop if long else float(high)>=stop)
+                target_hits=[(float(high)>=v if long else float(low)<=v) for v in targets]
+                # If stop and any target are inside the same candle, assume the
+                # adverse stop happened first; OHLC data cannot reveal intrabar order.
+                if stop_hit:
+                    trade["status"]="STOP"
+                    trade["stop_time_ms"]=int(ts)
+                    trade["last_checked_ms"]=int(ts)
+                    break
+                for n,hit in enumerate(target_hits,1):
+                    field=f"tp{n}_hit"
+                    if hit and not trade.get(field):
+                        trade[field]=True
+                        trade[f"tp{n}_time_ms"]=int(ts)
+                trade["last_checked_ms"]=int(ts)
+                if all(trade.get(f"tp{n}_hit") for n in (1,2,3)):
+                    trade["status"]="COMPLETED"
+                    break
+        except Exception as exc:
+            log.warning("Trade tracking skipped for %s: %s",trade.get("symbol"),exc)
+    # Register fresh signals once; key includes the signal candle timestamp.
+    for signal in signals:
+        key=f'{signal["symbol"]}|{signal["bias"]}|{signal["candle_utc"]}'
+        if key not in history:
+            try:
+                signal_ms=int(datetime.fromisoformat(signal["candle_utc"].replace("Z","+00:00")).timestamp()*1000)
+            except (ValueError,TypeError):
+                signal_ms=now_ms
+            history[key]={
+                "symbol":signal["symbol"],"bias":signal["bias"],"signal_ms":signal_ms,
+                "last_checked_ms":signal_ms,"entry":signal["entry"],
+                "stop_loss":signal["stop_loss"],
+                "take_profit_1":signal["take_profit_1"],
+                "take_profit_2":signal["take_profit_2"],
+                "take_profit_3":signal["take_profit_3"],
+                "status":"OPEN","tp1_hit":False,"tp2_hit":False,"tp3_hit":False
+            }
+    # Keep a bounded history; preserve all open trades and the latest 400 closed ones.
+    closed=[(k,v) for k,v in history.items() if v.get("status")!="OPEN"]
+    opened=[(k,v) for k,v in history.items() if v.get("status")=="OPEN"]
+    history=dict(closed[-400:]+opened)
+    for signal in signals:
+        key=f'{signal["symbol"]}|{signal["bias"]}|{signal["candle_utc"]}'
+        trade=history.get(key,{})
+        long=signal["bias"]=="LONG"
+        targets=[signal["take_profit_1"],signal["take_profit_2"],signal["take_profit_3"]]
+        signal["target_tracking"]=[
+            {"hit":bool(trade.get(f"tp{n}_hit",False)),
+             "profit_pct":round(((float(price)-float(signal["entry"]))/float(signal["entry"])*100)*
+                                (1 if long else -1),2)}
+            for n,price in enumerate(targets,1)
+        ]
+        signal["tracking_status"]=trade.get("status","OPEN")
+    with open(path,"w",encoding="utf-8") as f:
+        json.dump(history,f,ensure_ascii=False,indent=2)
+
 def main():
     try: signals=scan()
     except Exception as exc:
