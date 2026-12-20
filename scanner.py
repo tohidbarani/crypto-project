@@ -236,9 +236,12 @@ def update_trade_tracking(exchange, signals:list[dict[str,Any]])->None:
         json.dump(history,f,ensure_ascii=False,indent=2)
 
 def main():
-    try: signals=scan()
+    try:
+        signals=scan()
+        # Update the persistent paper-trade ledger before publishing this scan.
+        update_trade_tracking(make_exchange(), signals)
     except Exception as exc:
-        log.exception("Scan failed: %s",exc)
+        log.exception("Scan or trade tracking failed: %s",exc)
         raise SystemExit(1)
     generated=datetime.now(timezone.utc).isoformat()
     print(f"\nXT USDT-M PERPETUAL SCAN | {TIMEFRAME} | {generated}")
