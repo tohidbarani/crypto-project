@@ -82,7 +82,7 @@ ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.wa
 @media(max-width:600px){main{padding:10px}#chart{height:340px}}
 </style></head><body><main>
 <div class="top"><div><h1>داشبورد تحلیل فیوچرز XT</h1><div class="muted" id="stamp"></div></div><select id="pick" aria-label="انتخاب نماد"></select></div>
-<div class="panel"><div class="muted">بازار: قرارداد دائمی خطی USDT-M | تایم‌فریم: ۵ دقیقه | فقط کندل‌های بسته‌شده</div>
+<div class="panel"><div class="muted">بازار: قرارداد دائمی خطی USDT-M | تایم‌فریم: '+(data[0]?.timeframe||'15m')+' | فقط کندل‌های بسته‌شده</div>
 <div class="grid" id="metrics"></div></div>
 <div class="panel"><div class="top"><b>جدول فرصت‌های شناسایی‌شده</b><span class="muted" id="count"></span></div>
 <div class="table-wrap"><table><thead><tr><th>رتبه</th><th>نماد</th><th>جهت</th><th>کیفیت</th><th>امتیاز</th><th>ورود مرجع</th><th>حد ضرر</th><th>هدف اول</th><th>هدف دوم</th><th>هدف سوم</th><th>وضعیت پیگیری</th></tr></thead><tbody id="signal-rows"></tbody></table><div id="empty" class="empty" hidden>در این اسکن سیگنالی پیدا نشد.</div></div>
