@@ -96,7 +96,7 @@ async function handleTelegram(request, env) {
   const chatId = message.chat.id;
   const text = (message.text || "").trim();
 
-  if (text === "/start" || text === "/start@") {
+  if (text === "/start" || text.startsWith("/start@")) {
     await sendText(env, chatId,
       "سلام! 👋\nگزارش تحلیل‌ها طبق برنامه ارسال می‌شه. هر زمان آمار عملکرد رو خواستی، دکمه زیر رو بزن.",
       { reply_markup: KEYBOARD }
