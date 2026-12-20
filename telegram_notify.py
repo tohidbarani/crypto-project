@@ -218,8 +218,29 @@ def main():
         # Telegram messages do not update themselves. Edit the original signal
         # card whenever its tracked target/stop state changes.
         for trade in trades:
-            if not trade.get("telegram_message_id") or not trade.get("telegram_card_text"):
+            if not trade.get("telegram_message_id"):
                 continue
+            # Older records may have a Telegram message ID but no saved card
+            # text. Rebuild a compact editable card from the persistent ledger.
+            if not trade.get("telegram_card_text"):
+                symbol = escape(show(trade.get("symbol", "—")).replace(":USDT", ""))
+                bias = str(trade.get("bias", "—")).upper()
+                direction = "🟢 <b>لانگ (LONG)</b>" if bias == "LONG" else "🔴 <b>شورت (SHORT)</b>"
+                rebuilt_lines = [
+                    "━━━━━━━━━━━━━━━━━━",
+                    f"🔹 <b>{symbol}</b>",
+                    direction,
+                    f"🟦 ورود       <code>{escape(show(trade.get('entry')))}</code>",
+                    f"🟥 حد ضرر    <code>{escape(show(trade.get('stop_loss')))}</code>",
+                ]
+                for n in (1, 2, 3):
+                    rebuilt_lines.append(
+                        f"▫️  <b>هدف {n}</b> <code>{escape(show(trade.get(f'take_profit_{n}')))}</code>"
+                    )
+                rebuilt_lines.append("📍 وضعیت: <b>🟡 در انتظار هدف بعدی</b>")
+                trade["telegram_card_text"] = "\\n".join(rebuilt_lines)
+                print(f"INFO: Rebuilt missing Telegram card text for {symbol} (message {trade['telegram_message_id']})")
+
             updated_card = trade["telegram_card_text"]
             for n in (1, 2, 3):
                 mark = "✅" if trade.get(f"tp{n}_hit") else "▫️"
@@ -256,8 +277,16 @@ def main():
                         "disable_web_page_preview": "true",
                     })
                     trade["telegram_last_card_text"] = updated_card
+                    trade["telegram_card_text"] = updated_card
+                    print(
+                        f"SUCCESS: Updated target markers for {trade.get('symbol')} "
+                        f"(TP1={bool(trade.get('tp1_hit'))}, TP2={bool(trade.get('tp2_hit'))}, TP3={bool(trade.get('tp3_hit'))})"
+                    )
                 except RuntimeError as exc:
-                    if "message is not modified" not in str(exc).lower():
+                    if "message is not modified" in str(exc).lower():
+                        trade["telegram_last_card_text"] = updated_card
+                        trade["telegram_card_text"] = updated_card
+                    else:
                         print(f"WARNING: Could not update Telegram card for {trade.get('symbol')}: {exc}")
 
         history_path.write_text(
