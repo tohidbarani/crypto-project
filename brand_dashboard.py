@@ -101,9 +101,11 @@ if(bars){
 }
 """
 if "const historyRows=Object.values(__HISTORY__||{});" not in page:
-    marker = "const data=__DATA__;"
+    # report.py embeds the signal JSON before this stable JavaScript marker.
+    # The original __DATA__ placeholder is already replaced when this script runs.
+    marker = "const fmt=n=>"
     if marker not in page:
-        raise SystemExit("ERROR: report data marker not found.")
-    page = page.replace(marker, marker + "\n" + inject.replace("__HISTORY__", history_json), 1)
+        raise SystemExit("ERROR: report JavaScript insertion marker not found.")
+    page = page.replace(marker, inject.replace("__HISTORY__", history_json) + "\n" + marker, 1)
 page_path.write_text(page, encoding="utf-8")
 print("CRYPTO PRO dashboard branding and accurate performance cards generated.")
