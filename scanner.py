@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 
 EXCHANGE_ID="xt"
-TIMEFRAME="5m"
+TIMEFRAME="15m"
+TRACKING_TIMEFRAME="5m"
 TOP_MARKETS=25
 MIN_QUOTE_VOLUME=100_000.0
 CANDLE_LIMIT=180
@@ -156,7 +157,7 @@ def scan()->list[dict[str,Any]]:
 
 
 def update_trade_tracking(exchange, signals:list[dict[str,Any]])->None:
-    """Track signal outcomes across scheduled scans using closed 5m candles only."""
+    """Track signal outcomes on closed 5m candles while signals are analyzed on 15m."""
     from datetime import timedelta
     path="trade_history.json"
     try:
@@ -171,7 +172,7 @@ def update_trade_tracking(exchange, signals:list[dict[str,Any]])->None:
             continue
         try:
             since=int(trade.get("last_checked_ms",trade["signal_ms"]))+1
-            candles=exchange.fetch_ohlcv(trade["symbol"],timeframe=TIMEFRAME,since=since,limit=500)
+            candles=exchange.fetch_ohlcv(trade["symbol"],timeframe=TRACKING_TIMEFRAME,since=since,limit=500)
             for candle in candles:
                 ts,op,high,low,close,volume=candle
                 if int(ts)+timeframe_ms>now_ms:
