@@ -1,5 +1,5 @@
 name: XT Futures Scanner
-# Re-run after Telegram bot secret was configured
+# Trigger scanner with improved Telegram message layout
 
 on:
   push:
