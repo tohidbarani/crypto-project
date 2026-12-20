@@ -134,11 +134,26 @@ def main():
             def target_line(n, price):
                 state = tracking[n-1] if len(tracking) >= n else {}
                 hit = bool(state.get("hit"))
-                mark = "✅ <b>لمس شد</b>" if hit else "▫️ <i>هنوز لمس نشده</i>"
+                mark = "✅" if hit else "▫️"
                 pct = f'{float(state.get("profit_pct", 0)):+.2f}%'
                 return f"{mark}  <b>هدف {n}</b> <code>{price}</code>&#160;&#160;│&#160;&#160;<b>{pct}</b>"
-            status = item.get("tracking_status", "OPEN")
-            status_text = {"OPEN":"در حال پیگیری","STOP":"استاپ فعال شد","COMPLETED":"هر سه هدف فتح شد"}.get(status, status)
+            status = str(item.get("tracking_status", "OPEN")).upper()
+            hit_targets = [
+                n for n in (1, 2, 3)
+                if len(tracking) >= n and bool(tracking[n-1].get("hit"))
+            ]
+            if status == "COMPLETED":
+                status_text = "🏆 تکمیل هر سه هدف"
+            elif status == "STOP":
+                last_hit = max(hit_targets, default=0)
+                status_text = (
+                    f"🛑 استاپ بعد از هدف {last_hit}"
+                    if last_hit else "🛑 استاپ قبل از هدف اول"
+                )
+            elif status == "OPEN":
+                status_text = "🟡 در انتظار هدف بعدی"
+            else:
+                status_text = "وضعیت نامشخص"
             card = (
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"🔹 <b>#{index}  {symbol}</b>\n"
