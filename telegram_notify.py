@@ -61,6 +61,32 @@ def main():
 
     data = json.loads(report_path.read_text(encoding="utf-8"))
     signals = data.get("signals", [])
+    history_path = Path("trade_history.json")
+    try:
+        history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        history = {}
+    trades = list(history.values())
+    total_trades = len(trades)
+    resolved = [x for x in trades if x.get("status") in ("STOP", "COMPLETED")]
+    stop_count = sum(x.get("status") == "STOP" for x in trades)
+    completed_count = sum(x.get("status") == "COMPLETED" for x in trades)
+    open_count = sum(x.get("status") == "OPEN" for x in trades)
+    def hit_count(n):
+        return sum(bool(x.get(f"tp{n}_hit")) for x in trades)
+    resolved_count = len(resolved)
+    stats_lines = [
+        "📊 <b>آمار عملکرد سیگنال‌ها (از شروع ثبت)</b>",
+        f"🧾 کل سیگنال‌های ثبت‌شده: <b>{total_trades}</b>",
+        f"🟢 تکمیل هر سه هدف: <b>{completed_count}</b>",
+        f"🔴 برخورد به استاپ: <b>{stop_count}</b>",
+        f"⏳ هنوز باز: <b>{open_count}</b>",
+    ]
+    for n in (1, 2, 3):
+        hits = hit_count(n)
+        rate = (hits / resolved_count * 100) if resolved_count else 0
+        stats_lines.append(f"🎯 هدف {n}: <b>{hits}</b> مورد لمس‌شده | نرخ در معاملات تعیین‌تکلیف‌شده: <b>{rate:.1f}%</b>")
+    stats_lines.append(f"📌 مبنای نرخ‌ها: {resolved_count} سیگنال تعیین‌تکلیف‌شده؛ سیگنال‌های باز در درصدها محاسبه نشده‌اند.")
     timeframe = escape(show(data.get("timeframe", "5m")))
     generated = escape(show(data.get("generated_utc", "—")))
 
@@ -109,6 +135,8 @@ def main():
                 f"📍 وضعیت: <b>{escape(str(status_text))}</b>"
             )
             messages.append(card)
+
+    messages.append("\\n".join(stats_lines))
 
     if len(signals) > 10:
         messages.append(f"➕ تعداد {len(signals) - 10} نماد دیگر در گزارش کامل موجود است.")
