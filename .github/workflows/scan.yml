@@ -7,6 +7,7 @@ on:
       - "scanner.py"
       - "report.py"
       - "telegram_notify.py"
+      - "brand_dashboard.py"
       - ".github/workflows/scan.yml"
   workflow_dispatch:
   schedule:
@@ -34,6 +35,8 @@ jobs:
         run: python scanner.py
       - name: Build HTML chart dashboard
         run: python report.py
+      - name: Apply CRYPTO PRO blue branding and performance dashboard
+        run: python brand_dashboard.py
       - name: Send scan results to Telegram
         if: always() && hashFiles('signals.json') != ''
         continue-on-error: true
