@@ -85,7 +85,7 @@ ul{padding-right:20px;line-height:2}.long{color:#34d399}.short{color:#fb7185}.wa
 <div class="panel"><div class="muted">بازار: قرارداد دائمی خطی USDT-M | تایم‌فریم: ۵ دقیقه | فقط کندل‌های بسته‌شده</div>
 <div class="grid" id="metrics"></div></div>
 <div class="panel"><div class="top"><b>جدول فرصت‌های شناسایی‌شده</b><span class="muted" id="count"></span></div>
-<div class="table-wrap"><table><thead><tr><th>رتبه</th><th>نماد</th><th>جهت</th><th>کیفیت</th><th>امتیاز</th><th>ورود مرجع</th><th>حد ضرر</th><th>هدف اول</th><th>هدف دوم</th><th>هدف سوم</th></tr></thead><tbody id="signal-rows"></tbody></table><div id="empty" class="empty" hidden>در این اسکن سیگنالی پیدا نشد.</div></div>
+<div class="table-wrap"><table><thead><tr><th>رتبه</th><th>نماد</th><th>جهت</th><th>کیفیت</th><th>امتیاز</th><th>ورود مرجع</th><th>حد ضرر</th><th>هدف اول</th><th>هدف دوم</th><th>هدف سوم</th><th>وضعیت پیگیری</th></tr></thead><tbody id="signal-rows"></tbody></table><div id="empty" class="empty" hidden>در این اسکن سیگنالی پیدا نشد.</div></div>
 <div class="table-note muted"><span>برای دیدن نمودار و تحلیل، روی نام جفت‌ارز یا ردیف آن بزن.</span><span>مرتب‌شده بر اساس امتیاز کیفیت</span></div></div>
 <div class="panel"><b>نمودار کندلی و میانگین‌های متحرک</b><div id="chart"></div><div class="muted">خطوط افقی: ورود، حد ضرر و سه هدف قیمتی</div></div>
 <div class="panel"><b>سطوح محاسباتی</b><div class="levels" id="levels"></div></div>
@@ -105,6 +105,8 @@ renderTable();
 data.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.quality_label+' '+s.quality_score+'/100 — '+s.symbol+' — '+s.bias+' — '+s.score+'/5';pick.appendChild(o);});
 let chart=null,series={};
 function qualityClass(s){return s.quality_score>=80?'strong':(s.quality_score>=65?'medium':'watch');}
+function targetCell(s,n){const t=(s.target_tracking||[])[n-1]||{};return (t.hit?'✅':'⬜')+' '+fmt(s['take_profit_'+n])+' ('+Number(t.profit_pct||0).toFixed(2)+'%)';}
+function statusText(s){return ({OPEN:'در حال پیگیری',STOP:'استاپ فعال شد',COMPLETED:'هر سه هدف فتح شد'})[s.tracking_status||'OPEN']||'در حال پیگیری';}
 function renderTable(){
 $('count').textContent=data.length+' فرصت';
 if(!data.length){$('empty').hidden=false;return;}
@@ -113,7 +115,7 @@ $('signal-rows').innerHTML=data.map((s,i)=>'<tr data-index="'+i+'" class="'+(i==
 '<td><span class="pill '+(s.bias==='LONG'?'buy':'sell')+'">'+(s.bias==='LONG'?'خرید (LONG)':'فروش (SHORT)')+'</span></td>'+
 '<td><span class="pill '+qualityClass(s)+'">'+s.quality_label+' '+s.quality_score+'/100</span></td>'+
 '<td>'+s.score+'/5</td><td>'+fmt(s.entry)+'</td><td class="short">'+fmt(s.stop_loss)+'</td>'+
-'<td class="long">'+fmt(s.take_profit_1)+'</td><td class="long">'+fmt(s.take_profit_2)+'</td><td class="long">'+fmt(s.take_profit_3)+'</td></tr>').join('');
+'<td class="long">'+targetCell(s,1)+'</td><td class="long">'+targetCell(s,2)+'</td><td class="long">'+targetCell(s,3)+'</td><td>'+statusText(s)+'</td></tr>').join('');
 $('signal-rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-index]');if(!tr)return;pick.value=tr.dataset.index;render(Number(tr.dataset.index));});
 }
 function render(i){
@@ -121,7 +123,7 @@ document.querySelectorAll('#signal-rows tr').forEach(tr=>tr.classList.toggle('ac
 const s=data[i];$('metrics').innerHTML=[
 ['رتبه کیفیت',s.quality_label+' ('+s.quality_score+'/100)'],['جهت',s.bias],['امتیاز فیلتر',s.score+'/5'],['قیمت آخرین کندل بسته',fmt(s.price)],['RSI',s.rsi],['حجم نسبت به میانگین',s.volume_ratio+'x']
 ].map(([a,b])=>'<div class="metric"><small>'+a+'</small><b class="'+(a==='رتبه کیفیت'?'quality':(s.bias==='LONG'?'long':'short'))+'">'+b+'</b></div>').join('');
-$('levels').innerHTML=[['ورود مرجع',s.entry],['حد ضرر',s.stop_loss],['هدف اول',s.take_profit_1],['هدف دوم',s.take_profit_2],['هدف سوم',s.take_profit_3],['ریسک تا هدف اول','1:1'],['ریسک تا هدف دوم','1:2'],['ریسک تا هدف سوم','1:3']].map(([a,b])=>'<div class="level"><small>'+a+'</small><b>'+((typeof b==='number')?fmt(b):b)+'</b></div>').join('');
+$('levels').innerHTML=[['ورود مرجع',s.entry],['حد ضرر',s.stop_loss],['هدف اول',targetCell(s,1)],['هدف دوم',targetCell(s,2)],['هدف سوم',targetCell(s,3)],['وضعیت پیگیری',statusText(s)],['ریسک تا هدف اول','1:1'],['ریسک تا هدف دوم','1:2'],['ریسک تا هدف سوم','1:3']].map(([a,b])=>'<div class="level"><small>'+a+'</small><b>'+((typeof b==='number')?fmt(b):b)+'</b></div>').join('');
 $('checks').innerHTML=s.checks.map(x=>'<li>'+x+'</li>').join('')||'<li>موردی ثبت نشده است</li>';
 $('analysis').innerHTML=(s.analysis||[]).map(x=>'<li>'+x+'</li>').join('')+
 '<li>خط روند حمایت: '+(s.support_trendline&&s.support_trendline.length?'بر اساس دو کف نوسانی اخیر رسم شده':'داده کافی برای رسم خط معتبر وجود ندارد')+'</li>'+
