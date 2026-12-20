@@ -151,7 +151,6 @@ def main():
             )
             messages.append(card)
 
-    messages.append(stats_message)
 
     if len(signals) > 10:
         messages.append(f"➕ تعداد {len(signals) - 10} نماد دیگر در گزارش کامل موجود است.")
