@@ -114,8 +114,8 @@ def main():
         f"📌 تعداد فرصت‌های شناسایی‌شده: <b>{len(signals)}</b>"
     ]
 
-    # Send the performance dashboard before individual signal cards.
-    messages.append(stats_message)
+    # Performance statistics are intentionally not sent with every scan.
+    # They will be exposed through an interactive Telegram menu once a callback endpoint is configured.
 
     signal_cards = []
     if not signals:
