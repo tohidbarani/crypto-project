@@ -50,6 +50,13 @@ tbody td{color:#f1f7ff!important}
 #chart{min-height:340px}
 @media(max-width:900px){.pro-overview{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.pro-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.pro-brand{padding:14px}.pro-brand h1{font-size:18px}.pro-logo{width:40px;height:40px}.pro-stat{padding:11px}.pro-stat strong{font-size:20px}.pro-bar-row{grid-template-columns:70px 1fr 48px}}
+/* Telegram Mini App layout */
+body.telegram-miniapp{padding-bottom:var(--tg-safe-area-inset-bottom,0px)!important}
+body.telegram-miniapp main{max-width:1180px;padding:calc(10px + var(--tg-content-safe-area-inset-top,0px)) 10px 24px}
+body.telegram-miniapp .pro-brand{margin-top:4px}
+body.telegram-miniapp #chart{height:min(58vh,430px);min-height:300px}
+@media(max-width:520px){body.telegram-miniapp #chart{height:330px;min-height:280px}body.telegram-miniapp .panel{padding:11px}}
+
 """
 brand = """
 <div class="pro-brand">
@@ -72,6 +79,8 @@ if 'id="pro-overview"' not in page:
     if "<main>" not in page:
         raise SystemExit("ERROR: report main container marker not found.")
     page = page.replace("<main>", "<main>\n" + brand, 1)
+if "telegram.org/js/telegram-web-app.js" not in page:
+    page = page.replace("</head>", '<script src="https://telegram.org/js/telegram-web-app.js"></script>\n</head>', 1)
 page = page.replace("<title>داشبورد فیوچرز XT</title>", "<title>CRYPTO PRO | Futures Terminal</title>")
 page = page.replace("<h1>داشبورد تحلیل فیوچرز XT</h1>", "<h1>تحلیل بازار و سیگنال‌ها</h1>")
 inject = r"""
@@ -107,5 +116,7 @@ if "const historyRows=Object.values(__HISTORY__||{});" not in page:
     if marker not in page:
         raise SystemExit("ERROR: report JavaScript insertion marker not found.")
     page = page.replace(marker, inject.replace("__HISTORY__", history_json) + "\n" + marker, 1)
+if "app.expand()" not in page:
+    page = page.replace("</body>", "<script>\n(function(){\n  var app = window.Telegram && window.Telegram.WebApp;\n  if (!app) return;\n  app.ready();\n  app.expand();\n  try { app.setHeaderColor(\"#0b1426\"); app.setBackgroundColor(\"#07101e\"); } catch (_) {}\n  document.body.classList.add(\"telegram-miniapp\");\n})();\n</script>" + "\n</body>", 1)
 page_path.write_text(page, encoding="utf-8")
 print("CRYPTO PRO dashboard branding and accurate performance cards generated.")
