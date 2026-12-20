@@ -112,6 +112,9 @@ def main():
         f"📌 تعداد فرصت‌های شناسایی‌شده: <b>{len(signals)}</b>"
     ]
 
+    # Send the performance dashboard before individual signal cards.
+    messages.append(stats_message)
+
     if not signals:
         messages.append("🔎 در این اسکن، سیگنالی از فیلترهای ورود عبور نکرد.")
     else:
