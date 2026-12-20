@@ -85,6 +85,7 @@ def main():
             stop = escape(show(item.get("stop_loss")))
             tp1 = escape(show(item.get("take_profit_1")))
             tp2 = escape(show(item.get("take_profit_2")))
+            tp3 = escape(show(item.get("take_profit_3")))
             card = (
                 f"━━━━━━━━━━━━━━━━━━\n"
                 f"🔹 <b>#{index}  {symbol}</b>\n"
@@ -95,7 +96,8 @@ def main():
                 f"🟦 ورود       <code>{entry}</code>\n"
                 f"🟥 حد ضرر    <code>{stop}</code>\n"
                 f"🟩 هدف اول    <code>{tp1}</code>\n"
-                f"🟩 هدف دوم   <code>{tp2}</code>"
+                f"🟩 هدف دوم   <code>{tp2}</code>\n"
+                f"🟩 هدف سوم   <code>{tp3}</code>"
             )
             messages.append(card)
 
