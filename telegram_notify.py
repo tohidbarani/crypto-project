@@ -91,7 +91,7 @@ def main():
                 state = tracking[n-1] if len(tracking) >= n else {}
                 mark = "✅" if state.get("hit") else "⬜"
                 pct = f'{float(state.get("profit_pct", 0)):+.2f}%'
-                return f"{mark} <b>هدف {n}</b> <code>{price}</code>  <b>{pct}</b>"
+                return f"{mark} <b>هدف {n}</b> <code>{price}</code>&#160;&#160;&#160;│&#160;&#160;&#160;<b>{pct}</b>"
             status = item.get("tracking_status", "OPEN")
             status_text = {"OPEN":"در حال پیگیری","STOP":"استاپ فعال شد","COMPLETED":"هر سه هدف فتح شد"}.get(status, status)
             card = (
