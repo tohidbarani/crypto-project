@@ -6,6 +6,7 @@ on:
     paths:
       - "scanner.py"
       - "report.py"
+      - "telegram_notify.py"
       - ".github/workflows/scan.yml"
   workflow_dispatch:
   schedule:
@@ -85,7 +86,7 @@ jobs:
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add latest_signals.md latest_report.html
+          git add latest_signals.md latest_report.html trade_history.json
           git commit -m "Update latest XT futures dashboard" || echo "No report changes to commit"
           git push
       - name: Upload scan outputs
