@@ -79,8 +79,8 @@ def score_setup(symbol:str,df:pd.DataFrame)->dict[str,Any]|None:
     quality=round(points*12 + volume_quality*15 + rsi_quality*10 + trend_quality*10 + momentum_quality*5)
     quality_label="قوی" if quality>=80 else ("متوسط" if quality>=65 else "مراقب")
     risk=1.5*atr
-    if bias=="LONG": entry,stop,tp1,tp2=price,price-risk,price+risk,price+2*risk
-    else: entry,stop,tp1,tp2=price,price+risk,price-risk,price-2*risk
+    if bias=="LONG": entry,stop,tp1,tp2,tp3=price,price-risk,price+risk,price+2*risk,price+3*risk
+    else: entry,stop,tp1,tp2,tp3=price,price+risk,price-risk,price-2*risk,price-3*risk
     chart=[]
     for _,row in df.iloc[-(CHART_CANDLES+1):-1].iterrows():
         chart.append({"time":int(float(row.timestamp)//1000),
@@ -113,8 +113,8 @@ def score_setup(symbol:str,df:pd.DataFrame)->dict[str,Any]|None:
     ]
     return {"symbol":symbol,"market_type":"XT USDT-M Perpetual","timeframe":TIMEFRAME,
       "bias":bias,"score":points,"max_score":5,"quality_score":quality,"quality_label":quality_label,"price":price,"entry":round(entry,12),
-      "stop_loss":round(stop,12),"take_profit_1":round(tp1,12),"take_profit_2":round(tp2,12),
-      "risk_atr":round(risk,12),"rr_tp1":"1:1","rr_tp2":"1:2",
+      "stop_loss":round(stop,12),"take_profit_1":round(tp1,12),"take_profit_2":round(tp2,12),"take_profit_3":round(tp3,12),
+      "risk_atr":round(risk,12),"rr_tp1":"1:1","rr_tp2":"1:2","rr_tp3":"1:3",
       "rsi":round(float(x.rsi),2),"atr_percent":round(float(atr/price*100),3),
       "volume_ratio":round(float(x.volume/x.volume_avg),2) if x.volume_avg else None,
       "checks":[k for k,v in checks.items() if v],
@@ -163,7 +163,7 @@ def main():
     print(f"\nXT USDT-M PERPETUAL SCAN | {TIMEFRAME} | {generated}")
     if not signals: print("No setups passed the filters. This is normal.")
     for s in signals:
-        print(f'{s["symbol"]:<22} {s["bias"]:<5} {s["score"]}/5 entry={s["entry"]} SL={s["stop_loss"]} TP1={s["take_profit_1"]} TP2={s["take_profit_2"]}')
+        print(f'{s["symbol"]:<22} {s["bias"]:<5} {s["score"]}/5 entry={s["entry"]} SL={s["stop_loss"]} TP1={s["take_profit_1"]} TP2={s["take_profit_2"]} TP3={s["take_profit_3"]}')
     with open("signals.json","w",encoding="utf-8") as f:
         json.dump({"generated_utc":generated,"market_type":"XT USDT-M Perpetual",
           "timeframe":TIMEFRAME,"signals":signals},f,ensure_ascii=False,indent=2)
