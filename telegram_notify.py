@@ -4,6 +4,7 @@ import os
 import urllib.parse
 import urllib.request
 import urllib.error
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
@@ -115,6 +116,7 @@ def main():
     # Send the performance dashboard before individual signal cards.
     messages.append(stats_message)
 
+    signal_cards = []
     if not signals:
         messages.append("🔎 در این اسکن، سیگنالی از فیلترهای ورود عبور نکرد.")
     else:
@@ -168,13 +170,12 @@ def main():
                 f"{target_line(3, tp3)}\n"
                 f"📍 وضعیت: <b>{escape(str(status_text))}</b>"
             )
-            messages.append(card)
-
+            signal_cards.append((card, item))
 
     if len(signals) > 10:
         messages.append(f"➕ تعداد {len(signals) - 10} نماد دیگر در گزارش کامل موجود است.")
 
-    messages.append(
+    footer_message = (
         "⚠️ این گزارش تحلیل خودکار است و توصیه قطعی خریدوفروش نیست. "
         "قبل از هر تصمیم، قیمت لحظه‌ای و ریسک معامله را بررسی کن."
     )
@@ -187,7 +188,80 @@ def main():
                 "parse_mode": "HTML",
                 "disable_web_page_preview": "true",
             })
-        print(f"SUCCESS: Telegram report sent to chat {chat_id} in {len(messages)} formatted messages.")
+
+        # Save the Telegram message ID beside its paper-trade record so
+        # later stop-loss lists can jump back to the original signal card.
+        for card, item in signal_cards:
+            sent = api("sendMessage", {
+                "chat_id": chat_id,
+                "text": card,
+                "parse_mode": "HTML",
+                "disable_web_page_preview": "true",
+            })
+            try:
+                signal_ms = int(datetime.fromisoformat(
+                    str(item["candle_utc"]).replace("Z", "+00:00")
+                ).timestamp() * 1000)
+                for trade in trades:
+                    if (trade.get("symbol") == item.get("symbol")
+                            and trade.get("bias") == item.get("bias")
+                            and int(trade.get("signal_ms", -1)) == signal_ms):
+                        trade["telegram_chat_id"] = str(chat_id)
+                        trade["telegram_message_id"] = int(sent["message_id"])
+                        break
+            except (KeyError, TypeError, ValueError):
+                print(f"WARNING: Could not link Telegram message for {item.get('symbol')}")
+
+        history_path.write_text(
+            json.dumps(history, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+        stopped_before_target = [
+            trade for trade in trades
+            if trade.get("status") == "STOP"
+            and not any(bool(trade.get(f"tp{n}_hit")) for n in (1, 2, 3))
+            and trade.get("telegram_message_id")
+        ]
+        if stopped_before_target:
+            keyboard = []
+            for trade in stopped_before_target:
+                symbol = show(trade.get("symbol", "—")).replace(":USDT", "")
+                original_chat = str(trade.get("telegram_chat_id", chat_id))
+                message_id = int(trade["telegram_message_id"])
+                # Android Telegram deep link to the original private-chat message.
+                link = (
+                    "tg://openmessage?user_id="
+                    + urllib.parse.quote(original_chat, safe="")
+                    + "&message_id="
+                    + str(message_id)
+                )
+                keyboard.append([{"text": symbol, "url": link}])
+            api("sendMessage", {
+                "chat_id": chat_id,
+                "text": "❌ <b>استاپ‌شده‌ها قبل از رسیدن به هدف</b>",
+                "parse_mode": "HTML",
+                "reply_markup": json.dumps({"inline_keyboard": keyboard}, ensure_ascii=False),
+                "disable_web_page_preview": "true",
+            })
+        else:
+            api("sendMessage", {
+                "chat_id": chat_id,
+                "text": "❌ <b>استاپ‌شده‌ها قبل از رسیدن به هدف</b>\nفعلاً موردی ثبت نشده.",
+                "parse_mode": "HTML",
+                "disable_web_page_preview": "true",
+            })
+
+        api("sendMessage", {
+            "chat_id": chat_id,
+            "text": footer_message,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": "true",
+        })
+        print(
+            f"SUCCESS: Telegram report sent to chat {chat_id}; "
+            f"{len(messages) + len(signal_cards) + 2} formatted messages."
+        )
 
 if __name__ == "__main__":
     try:
