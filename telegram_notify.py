@@ -112,6 +112,7 @@ def main():
         f"⏱ تایم‌فریم: <b>{timeframe}</b>\n"
         f"🕒 زمان تولید (UTC): <code>{generated}</code>\n"
         f"📌 تعداد فرصت‌های شناسایی‌شده: <b>{len(signals)}</b>"
+        "\\n🌐 <a href=\"https://tohidbarani.github.io/crypto-project/\">باز کردن داشبورد حرفه‌ای CRYPTO PRO</a>"
     ]
 
     # Performance statistics are intentionally not sent with every scan.
