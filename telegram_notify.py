@@ -1,6 +1,7 @@
 """"Send readable XT futures signal cards to Telegram subscribers."""
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 import urllib.error
@@ -208,9 +209,56 @@ def main():
                             and int(trade.get("signal_ms", -1)) == signal_ms):
                         trade["telegram_chat_id"] = str(chat_id)
                         trade["telegram_message_id"] = int(sent["message_id"])
+                        trade["telegram_card_text"] = card
+                        trade["telegram_last_card_text"] = card
                         break
             except (KeyError, TypeError, ValueError):
                 print(f"WARNING: Could not link Telegram message for {item.get('symbol')}")
+
+        # Telegram messages do not update themselves. Edit the original signal
+        # card whenever its tracked target/stop state changes.
+        for trade in trades:
+            if not trade.get("telegram_message_id") or not trade.get("telegram_card_text"):
+                continue
+            updated_card = trade["telegram_card_text"]
+            for n in (1, 2, 3):
+                mark = "✅" if trade.get(f"tp{n}_hit") else "▫️"
+                updated_card = re.sub(
+                    rf"(?:✅|▫️)(  <b>هدف {n}</b>)",
+                    mark + r"\1",
+                    updated_card,
+                    count=1,
+                )
+            hit_targets = [n for n in (1, 2, 3) if trade.get(f"tp{n}_hit")]
+            if trade.get("status") == "COMPLETED":
+                status_text = "🏆 تکمیل هر سه هدف"
+            elif trade.get("status") == "STOP":
+                last_hit = max(hit_targets, default=0)
+                status_text = (
+                    f"🛑 استاپ بعد از هدف {last_hit}"
+                    if last_hit else "🛑 استاپ قبل از هدف اول"
+                )
+            else:
+                status_text = "🟡 در انتظار هدف بعدی"
+            updated_card = re.sub(
+                r"📍 وضعیت: <b>.*?</b>",
+                f"📍 وضعیت: <b>{escape(status_text)}</b>",
+                updated_card,
+                count=1,
+            )
+            if updated_card != trade.get("telegram_last_card_text"):
+                try:
+                    api("editMessageText", {
+                        "chat_id": trade.get("telegram_chat_id", chat_id),
+                        "message_id": int(trade["telegram_message_id"]),
+                        "text": updated_card,
+                        "parse_mode": "HTML",
+                        "disable_web_page_preview": "true",
+                    })
+                    trade["telegram_last_card_text"] = updated_card
+                except RuntimeError as exc:
+                    if "message is not modified" not in str(exc).lower():
+                        print(f"WARNING: Could not update Telegram card for {trade.get('symbol')}: {exc}")
 
         history_path.write_text(
             json.dumps(history, ensure_ascii=False, indent=2),
