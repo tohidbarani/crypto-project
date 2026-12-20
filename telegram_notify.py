@@ -133,9 +133,10 @@ def main():
             tracking = item.get("target_tracking", [])
             def target_line(n, price):
                 state = tracking[n-1] if len(tracking) >= n else {}
-                mark = "✅" if state.get("hit") else "⬜"
+                hit = bool(state.get("hit"))
+                mark = "✅ <b>لمس شد</b>" if hit else "▫️ <i>هنوز لمس نشده</i>"
                 pct = f'{float(state.get("profit_pct", 0)):+.2f}%'
-                return f"{mark} <b>هدف {n}</b> <code>{price}</code>&#160;&#160;&#160;│&#160;&#160;&#160;&#160;&#160;&#160;<b>{pct}</b>"
+                return f"{mark}  <b>هدف {n}</b> <code>{price}</code>&#160;&#160;│&#160;&#160;<b>{pct}</b>"
             status = item.get("tracking_status", "OPEN")
             status_text = {"OPEN":"در حال پیگیری","STOP":"استاپ فعال شد","COMPLETED":"هر سه هدف فتح شد"}.get(status, status)
             card = (
